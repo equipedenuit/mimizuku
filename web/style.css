@@ -207,6 +207,8 @@ a { color: var(--accent); }
   padding: 8px 12px; border-radius: 10px; font-size: 14px; font-weight: 700;
   background: var(--accent-soft); color: var(--accent);
 }
+.anki-btn-known { background: var(--surface-2); color: var(--fg-2); }
+.known-badge { margin: 4px 0 2px; font-size: 13px; font-weight: 650; color: var(--ok); }
 .anki-btn[data-state="added"] { background: transparent; color: var(--ok); }
 .anki-btn[data-state="pending"] { background: transparent; color: var(--warn); }
 .anki-btn[data-state="error"] { background: transparent; color: var(--danger); }

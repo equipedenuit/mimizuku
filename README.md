@@ -10,7 +10,7 @@ Mimizuku runs on your own computer: your graphics card turns the audio into text
 - **YouTube videos**: paste a video link. The video is downloaded in up to 1080p, transcribed automatically, and plays above its transcript.
 - **Transcripts**: one button transcribes an episode. A 15-minute episode takes about 30 seconds.
 - **Player**: the transcript scrolls with the audio and highlights each word as it is spoken. Jump between sentences, loop a sentence, change the speed.
-- **Dictionary**: tap a word to see its definition. Conjugated forms are recognized (見放してない → 見放す). Works with any Yomitan dictionary.
+- **Dictionary**: tap a word to see its definition. Conjugated forms are recognized (見放してない → 見放す). Works with any Yomitan dictionary. Words you already have in Anki, in any deck, are marked.
 - **Anki**: one tap creates a card with the word, the sentence, the sentence audio, the word's pronunciation and the definitions. Cards from videos also get a picture of the scene.
 
 ## Requirements

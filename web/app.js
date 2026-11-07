@@ -564,6 +564,21 @@ async function renderLookup() {
   }
   bodyEl.replaceChildren(nav || "", ...res.entries.map((entry) => renderEntry(entry, isRoot ? res.length : 0)));
   bodyEl.scrollTop = 0;
+  markKnownWords(bodyEl, query);
+}
+
+// Like Hachidori: tell whether a word already has a note in Anki, in any deck.
+async function markKnownWords(bodyEl, query) {
+  const entries = [...bodyEl.querySelectorAll(".entry[data-expression]")];
+  const words = [...new Set(entries.map((e) => e.dataset.expression))];
+  const known = await api("/api/anki/known", { json: { words } }).catch(() => ({}));
+  if (sheet.stack[sheet.stack.length - 1] !== query) return; // another lookup is shown now
+  for (const e of entries) {
+    const decks = known[e.dataset.expression];
+    if (!decks) continue;
+    e.querySelector(".entry-head").after(h("div", { class: "known-badge", title: decks.join(", ") }, `✓ In Anki · ${decks.join(", ")}`));
+    e.querySelector(".anki-btn")?.classList.add("anki-btn-known");
+  }
 }
 
 function renderEntry(entry, matchLength) {
@@ -571,7 +586,7 @@ function renderEntry(entry, matchLength) {
     ? h("ruby", {}, entry.expression, h("rt", {}, entry.reading))
     : h("span", {}, entry.expression);
   const ankiBtn = h("button", { class: "anki-btn", onclick: () => addCard(entry, ankiBtn, matchLength) }, "+ Anki");
-  return h("div", { class: "entry" },
+  return h("div", { class: "entry", dataset: { expression: entry.expression } },
     h("div", { class: "entry-head" }, h("div", { class: "entry-word" }, word), sheet.ctx ? ankiBtn : null),
     // One label per dictionary, even when it has several entries for this word.
     entry.definitions.map((d, i, all) => h("div", { class: "dict-block" },

@@ -295,6 +295,13 @@ async def anki_check(request: Request):
         return {"ok": False, "error": str(e)}
 
 
+@app.post("/api/anki/known")
+async def anki_known(request: Request):
+    """Which of these words already have a note in Anki, and in which decks."""
+    words = [str(w) for w in (await request.json()).get("words", [])][:50]
+    return anki.known_words(words)
+
+
 @app.get("/api/anki/catalog")
 def anki_catalog():
     """Decks and note types from Anki ("Fetch decks and models")."""

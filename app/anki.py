@@ -153,10 +153,12 @@ def send(card):
 
     fields = {field: MARKER_RE.sub(lambda m: values[m.group(1)], template)
               for field, template in fmt["fields"].items()}
-    return invoke("addNote", note={
+    note_id = invoke("addNote", note={
         "deckName": deck, "modelName": fmt["model"], "fields": fields, "tags": fmt["tags"],
         "options": {"allowDuplicate": fmt.get("allow_duplicates", False), "duplicateScope": "deck"},
     })
+    forget_known(card["expression"])
+    return note_id
 
 
 def guess_fields(model, field_names):
@@ -232,3 +234,49 @@ def deck_names():
         return sorted(invoke("deckNames"))
     except Exception:
         return []
+
+
+# ---------- "already in Anki?" check, shown next to each dictionary entry ----------
+# Field names that usually hold the word, searched in every note type and every deck.
+WORD_FIELDS = ("Expression", "Word", "Vocab", "VocabKanji", "Term", "Front", "Key", "Kanji")
+_known_cache = {}  # word -> (time, decks)
+KNOWN_TTL_S = 120
+
+
+def _search_term(field, word):
+    value = word.replace("\\", "\\\\").replace('"', '\\"').replace("*", "\\*").replace("_", "\\_")
+    return f'"{field}:{value}"'
+
+
+def _word_fields():
+    """Fields to search: the ones filled with {expression} in Mimizuku's formats, plus common names."""
+    fields = list(WORD_FIELDS)
+    for fmt in json.loads(db.get_settings()["anki_formats"]).values():
+        for field, template in fmt.get("fields", {}).items():
+            if template.strip() == "{expression}" and field not in fields:
+                fields.append(field)
+    return fields
+
+
+def known_words(words):
+    """{word: [decks]} for the words that already have a note in Anki (any deck).
+    Returns {} when Anki is not reachable: the check is only a hint."""
+    now = time.time()
+    todo = [w for w in dict.fromkeys(words) if w and now - _known_cache.get(w, (0, None))[0] > KNOWN_TTL_S]
+    if todo:
+        fields = _word_fields()
+        queries = ["(" + " OR ".join(_search_term(f, w) for f in fields) + ")" for w in todo]
+        try:
+            card_ids = invoke("multi", actions=[{"action": "findCards", "params": {"query": q}} for q in queries])
+            card_ids = [r if isinstance(r, list) else r.get("result") or [] for r in card_ids]
+            firsts = sorted({c for ids in card_ids for c in ids[:20]})
+            deck_of = {c["cardId"]: c["deckName"] for c in invoke("cardsInfo", cards=firsts)} if firsts else {}
+        except Exception:
+            return {}
+        for w, ids in zip(todo, card_ids):
+            _known_cache[w] = (now, sorted({deck_of[c] for c in ids[:20] if c in deck_of}))
+    return {w: _known_cache[w][1] for w in words if w in _known_cache and _known_cache[w][1]}
+
+
+def forget_known(word):
+    _known_cache.pop(word, None)
