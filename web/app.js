@@ -1166,55 +1166,93 @@ const fmtSpan = (sec) => {
 async function statsPage() {
   document.title = "Stats";
   const st = await api("/api/stats");
+  const TABS = { day: ["Day", "Today", "yesterday"], week: ["Week", "This week", "last week"],
+                 month: ["Month", "This month", "last month"], year: ["Year", "This year", "last year"] };
+  let tab = store.get("statsTab", "week");
+  if (!TABS[tab]) tab = "week";
+  const body = h("div");
+
+  const periodName = (start, kind) => {
+    const d = new Date(start + "T12:00");
+    if (kind === "day") return d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+    if (kind === "week") return "Week of " + d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    if (kind === "month") return d.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    return String(d.getFullYear());
+  };
+  const shortName = (start, kind) => {
+    const d = new Date(start + "T12:00");
+    if (kind === "day") return d.toLocaleDateString(undefined, { weekday: "narrow" });
+    if (kind === "week") return d.toLocaleDateString(undefined, { day: "numeric", month: "numeric" });
+    if (kind === "month") return d.toLocaleDateString(undefined, { month: "narrow" });
+    return String(d.getFullYear()).slice(2);
+  };
+  const split = (p) => [p.video >= 60 ? `Videos ${fmtSpan(p.video)}` : "", p.seconds - p.video >= 60 ? `Podcasts ${fmtSpan(p.seconds - p.video)}` : ""].filter(Boolean).join(" · ");
   const tile = (label, value, sub) => h("div", { class: "st-tile" },
     h("div", { class: "st-label" }, label), h("div", { class: "st-value" }, value), sub ? h("div", { class: "st-sub" }, sub) : null);
-  const split = (k) => [st.video_time[k] >= 60 ? `Videos ${fmtSpan(st.video_time[k])}` : "",
-    st.time[k] - st.video_time[k] >= 60 ? `Podcasts ${fmtSpan(st.time[k] - st.video_time[k])}` : ""].filter(Boolean).join(" · ");
 
-  // Last 30 days: one bar per day, height = immersion time. Tap a bar to read its value.
-  const max = Math.max(60, ...st.days.map((d) => d.seconds));
-  const tip = h("div", { class: "st-tip" }, "Tap a bar");
-  const dayName = (iso) => new Date(iso + "T12:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-  const bars = h("div", { class: "st-bars", role: "img", "aria-label": "Immersion time, last 30 days" }, ...st.days.map((d, i) => {
-    const pct = d.seconds ? Math.max(3, (d.seconds / max) * 100) : 0;
-    const bar = h("button", { class: "st-bar" + (i === st.days.length - 1 ? " today" : ""), "aria-label": `${dayName(d.day)}: ${fmtSpan(d.seconds)}`,
-      onclick: () => {
-        bars.querySelectorAll(".st-bar.sel").forEach((b) => b.classList.remove("sel"));
-        bar.classList.add("sel");
-        tip.textContent = `${dayName(d.day)} · ${fmtSpan(d.seconds)}` + (d.video ? ` (videos ${fmtSpan(d.video)})` : "");
-      } }, h("span", { class: "st-fill", style: `height:${pct}%` }));
-    return bar;
-  }));
-  const chart = h("div", { class: "st-card" },
-    h("div", { class: "st-card-head" }, h("div", { class: "st-card-title" }, "Last 30 days"), h("div", { class: "st-axis" }, `max ${fmtSpan(max)}`)),
-    bars,
-    h("div", { class: "st-xlabels" }, h("span", {}, dayName(st.days[0].day)), h("span", {}, "Today")),
-    tip);
+  const render = () => {
+    const [, current, previous] = TABS[tab];
+    const { periods, top } = st.tabs[tab];
+    const now = periods[periods.length - 1], before = periods[periods.length - 2];
+    const delta = before && before.seconds >= 60 ? Math.round((now.seconds / before.seconds - 1) * 100) : null;
 
-  const counts = (title, o, extra) => h("div", { class: "st-card" },
-    h("div", { class: "st-card-title" }, title),
-    h("div", { class: "st-row3" }, ...[["Today", o.today], ["This week", o.week], ["Total", o.total]].map(([l, v]) =>
-      h("div", {}, h("div", { class: "st-num" }, String(v ?? 0)), h("div", { class: "st-label" }, l)))),
-    extra ? h("div", { class: "st-sub" }, extra) : null);
+    // Evolution: one bar per period (14 days, 12 weeks, 12 months, 5 years). Tap a bar for its details.
+    const max = Math.max(60, ...periods.map((p) => p.seconds));
+    const tip = h("div", { class: "st-tip" });
+    const showTip = (p) => {
+      tip.textContent = `${periodName(p.start, tab)} · ${fmtSpan(p.seconds)}` +
+        [p.lookups ? `${p.lookups} lookups` : "", p.cards ? `${p.cards} cards` : ""].filter(Boolean).map((x) => " · " + x).join("");
+    };
+    const bars = h("div", { class: "st-bars", role: "img", "aria-label": `Immersion time per ${tab}` }, ...periods.map((p, i) => {
+      const bar = h("button", { class: "st-bar" + (i === periods.length - 1 ? " today sel" : ""), "aria-label": `${periodName(p.start, tab)}: ${fmtSpan(p.seconds)}`,
+        onclick: () => { bars.querySelectorAll(".st-bar.sel").forEach((x) => x.classList.remove("sel")); bar.classList.add("sel"); showTip(p); } },
+        h("span", { class: "st-fill", style: `height:${p.seconds ? Math.max(3, (p.seconds / max) * 100) : 0}%` }));
+      return bar;
+    }));
+    showTip(now);
+    const xlabels = h("div", { class: "st-xlabels-all" }, ...periods.map((p) => h("span", {}, shortName(p.start, tab))));
 
-  const top = st.top_week.length ? h("div", { class: "st-card" },
-    h("div", { class: "st-card-title" }, "Most played this week"),
-    ...st.top_week.map((t) => h("button", { class: "st-top", onclick: () => (location.hash = `#/episode/${t.id}`) },
-      h("div", { class: "st-top-main" }, h("div", { class: "st-top-title" }, t.title), h("div", { class: "st-sub" }, t.show)),
-      h("div", { class: "st-top-time" }, fmtSpan(t.s))))) : null;
+    body.replaceChildren(...[
+      h("div", { class: "st-card st-hero" },
+        h("div", { class: "st-label" }, current),
+        h("div", { class: "st-big" }, fmtSpan(now.seconds)),
+        h("div", { class: "st-sub" }, [delta === null ? "" : `${delta >= 0 ? "▲" : "▼"} ${Math.abs(delta)}% vs ${previous}`, split(now)].filter(Boolean).join(" · ") || "No immersion yet"),
+        h("div", { class: "st-row3" }, ...[["Lookups", now.lookups], ["Words", now.words], ["Anki cards", now.cards]].map(([l, v]) =>
+          h("div", {}, h("div", { class: "st-num" }, String(v)), h("div", { class: "st-label" }, l))))),
+      h("div", { class: "st-card" },
+        h("div", { class: "st-card-head" }, h("div", { class: "st-card-title" }, "Evolution"), h("div", { class: "st-axis" }, `max ${fmtSpan(max)}`)),
+        bars, xlabels, tip),
+      top.length ? h("div", { class: "st-card" }, h("div", { class: "st-card-title" }, `Most played · ${current.toLowerCase()}`),
+        ...top.map((t) => h("button", { class: "st-top", onclick: () => (location.hash = `#/episode/${t.id}`) },
+          h("div", { class: "st-top-main" }, h("div", { class: "st-top-title" }, t.title), h("div", { class: "st-sub" }, t.show)),
+          h("div", { class: "st-top-time" }, fmtSpan(t.s))))) : null].filter(Boolean));
+  };
+
+  // Activity heatmap (like Mikan): 26 weeks, one column per week, Monday at the top.
+  // One hue, darker = more time; levels are quarters of the best day.
+  const hmMax = Math.max(1, ...st.heatmap.map((d) => d.seconds));
+  const hmTip = h("div", { class: "st-tip" }, "Tap a day");
+  const level = (s) => (s < 60 ? 0 : Math.min(4, Math.ceil((s / hmMax) * 4)));
+  const grid = h("div", { class: "st-heat", role: "img", "aria-label": "Activity heatmap, last 26 weeks" },
+    ...st.heatmap.map((d) => h("button", { class: `st-cell l${level(d.seconds)}`, "aria-label": `${d.day}: ${fmtSpan(d.seconds)}`,
+      onclick: (e) => {
+        grid.querySelectorAll(".st-cell.sel").forEach((x) => x.classList.remove("sel")); e.currentTarget.classList.add("sel");
+        hmTip.textContent = `${new Date(d.day + "T12:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })} · ${fmtSpan(d.seconds)}`;
+      } })));
+  const legend = h("div", { class: "st-legend" }, "Less", ...[0, 1, 2, 3, 4].map((l) => h("span", { class: `st-cell l${l}` })), "More");
+
+  const tabs = h("div", { class: "lib-tabs st-tabs" }, ...Object.entries(TABS).map(([id, [label]]) => h("button", { class: id === tab ? "on" : "",
+    onclick: (e) => { tab = id; store.set("statsTab", id); e.currentTarget.parentElement.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === e.currentTarget)); render(); } }, label)));
+  render();
 
   view.append(settingsHeader("Stats", "#/"), h("div", { class: "page st-page" },
+    tabs, body,
     h("div", { class: "st-tiles" },
-      tile("Today", fmtSpan(st.time.today), split("today")),
-      tile("Streak", `${st.streak} ${st.streak === 1 ? "day" : "days"}`, "Days in a row with at least 1 minute"),
-      tile("This week", fmtSpan(st.time.week), split("week")),
-      tile("This month", fmtSpan(st.time.month), split("month")),
-      tile("Total", fmtSpan(st.time.total), split("total"))),
-    chart,
-    counts("Dictionary lookups", { today: st.lookups.today.n, week: st.lookups.week.n, total: st.lookups.total.n },
-      `${st.lookups.total.u} different words looked up in total`),
-    counts("Anki cards made in Mimizuku", st.cards),
-    top));
+      tile("Streak", `${st.streak} ${st.streak === 1 ? "day" : "days"}`, "In a row, 1 min or more"),
+      tile("All time", fmtSpan(st.total), `Since ${new Date(st.since + "T12:00").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`),
+      tile("Daily average", fmtSpan(st.avg_day)),
+      tile("Monthly average", fmtSpan(st.avg_month))),
+    h("div", { class: "st-card" }, h("div", { class: "st-card-head" }, h("div", { class: "st-card-title" }, "Activity"), legend), grid, hmTip)));
 }
 
 async function settingsPage() {

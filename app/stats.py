@@ -28,43 +28,86 @@ def add_lookup(word):
             conn.execute("INSERT INTO lookups(ts, day, word) VALUES (?,?,?)", (time.time(), today(), word))
 
 
+BUCKETS = {"day": 14, "week": 12, "month": 12, "year": 5}  # how many periods each tab shows
+HEATMAP_WEEKS = 26  # columns of the activity heatmap
+
+
+def _bucket_start(day, kind):
+    if kind == "day":
+        return day
+    if kind == "week":
+        return day - dt.timedelta(days=day.weekday())
+    if kind == "month":
+        return day.replace(day=1)
+    return day.replace(month=1, day=1)
+
+
+def _previous(start, kind):
+    if kind == "day":
+        return start - dt.timedelta(days=1)
+    if kind == "week":
+        return start - dt.timedelta(days=7)
+    if kind == "month":
+        return (start - dt.timedelta(days=1)).replace(day=1)
+    return start.replace(year=start.year - 1)
+
+
 def summary():
-    d0 = dt.date.today()
-    week0 = (d0 - dt.timedelta(days=d0.weekday())).isoformat()
-    month0 = d0.replace(day=1).isoformat()
-    days30 = [(d0 - dt.timedelta(days=i)).isoformat() for i in range(29, -1, -1)]
+    """Per tab (day/week/month/year): the last periods with time, video time, lookups, distinct
+    words and cards; plus the streak and the cumulative immersion time per day."""
     with connect() as conn:
         rows = conn.execute(
             "SELECT a.day, SUM(a.seconds) AS s, "
             "SUM(CASE WHEN p.feed_url LIKE 'youtube:%' THEN a.seconds ELSE 0 END) AS video "
             "FROM activity a LEFT JOIN episodes e ON e.id = a.episode_id LEFT JOIN podcasts p ON p.id = e.podcast_id "
             "GROUP BY a.day").fetchall()
-        per_day = {r["day"]: (r["s"] or 0, r["video"] or 0) for r in rows}
-        lk = lambda where, *a: conn.execute(f"SELECT COUNT(*) AS n, COUNT(DISTINCT word) AS u FROM lookups {where}", a).fetchone()
-        lookups = {k: dict(lk(*q)) for k, q in {"today": ("WHERE day=?", today()), "week": ("WHERE day>=?", week0),
-                                                "month": ("WHERE day>=?", month0), "total": ("",)}.items()}
-        card_days = [dt.date.fromtimestamp(r["created_at"]).isoformat() for r in
-                     conn.execute("SELECT created_at FROM anki_queue WHERE status != 'error'")]
-        top = conn.execute(
+        lookups = conn.execute("SELECT day, word FROM lookups").fetchall()
+        cards = [dt.date.fromtimestamp(r["created_at"]) for r in
+                 conn.execute("SELECT created_at FROM anki_queue WHERE status != 'error'")]
+        top_rows = lambda since: [dict(r) for r in conn.execute(
             "SELECT e.id, e.title, p.title AS show, SUM(a.seconds) AS s FROM activity a "
             "JOIN episodes e ON e.id = a.episode_id JOIN podcasts p ON p.id = e.podcast_id "
-            "WHERE a.day >= ? GROUP BY e.id ORDER BY s DESC LIMIT 5", (week0,)).fetchall()
-    total = lambda pred: sum(v[0] for d, v in per_day.items() if pred(d))
-    video = lambda pred: sum(v[1] for d, v in per_day.items() if pred(d))
-    periods = {"today": lambda d: d == today(), "week": lambda d: d >= week0, "month": lambda d: d >= month0, "total": lambda d: True}
+            "WHERE a.day >= ? GROUP BY e.id ORDER BY s DESC LIMIT 5", (since,))]
+        d0 = dt.date.today()
+        tabs = {}
+        for kind, n in BUCKETS.items():
+            starts = [_bucket_start(d0, kind)]
+            for _ in range(n - 1):
+                starts.insert(0, _previous(starts[0], kind))
+            index = {st: {"start": st.isoformat(), "seconds": 0.0, "video": 0.0, "lookups": 0, "words": set(), "cards": 0}
+                     for st in starts}
+            for r in rows:
+                b = index.get(_bucket_start(dt.date.fromisoformat(r["day"]), kind))
+                if b:
+                    b["seconds"] += r["s"] or 0
+                    b["video"] += r["video"] or 0
+            for r in lookups:
+                b = index.get(_bucket_start(dt.date.fromisoformat(r["day"]), kind))
+                if b:
+                    b["lookups"] += 1
+                    b["words"].add(r["word"])
+            for c in cards:
+                b = index.get(_bucket_start(c, kind))
+                if b:
+                    b["cards"] += 1
+            periods = [{**b, "words": len(b["words"])} for b in index.values()]
+            tabs[kind] = {"periods": periods, "top": top_rows(periods[-1]["start"])}
+    per_day = {r["day"]: r["s"] or 0 for r in rows}
     streak, day = 0, d0
-    if per_day.get(day.isoformat(), (0,))[0] < STREAK_MIN_S:
+    if per_day.get(day.isoformat(), 0) < STREAK_MIN_S:
         day -= dt.timedelta(days=1)  # today not started yet: the streak still counts up to yesterday
-    while per_day.get(day.isoformat(), (0,))[0] >= STREAK_MIN_S:
+    while per_day.get(day.isoformat(), 0) >= STREAK_MIN_S:
         streak += 1
         day -= dt.timedelta(days=1)
-    cards = {"today": sum(d == today() for d in card_days), "week": sum(d >= week0 for d in card_days),
-             "month": sum(d >= month0 for d in card_days), "total": len(card_days)}
-    return {
-        "time": {k: total(p) for k, p in periods.items()},
-        "video_time": {k: video(p) for k, p in periods.items()},
-        "streak": streak,
-        "days": [{"day": d, "seconds": per_day.get(d, (0, 0))[0], "video": per_day.get(d, (0, 0))[1]} for d in days30],
-        "lookups": lookups, "cards": cards,
-        "top_week": [dict(r) for r in top],
-    }
+    total = sum(per_day.values())
+    # Averages over the time since tracking started (like Mikan), counting days without immersion.
+    first = dt.date.fromisoformat(min(per_day)) if per_day else d0
+    days_tracked = (d0 - first).days + 1
+    months_tracked = (d0.year - first.year) * 12 + d0.month - first.month + 1
+    # Activity heatmap: the last 26 weeks, Monday to Sunday columns, ending with the current week.
+    start = _bucket_start(d0, "week") - dt.timedelta(weeks=HEATMAP_WEEKS - 1)
+    heatmap = [{"day": (start + dt.timedelta(days=i)).isoformat(),
+                "seconds": per_day.get((start + dt.timedelta(days=i)).isoformat(), 0)}
+               for i in range((d0 - start).days + 1)]
+    return {"tabs": tabs, "streak": streak, "total": total, "heatmap": heatmap,
+            "avg_day": total / days_tracked, "avg_month": total / months_tracked, "since": first.isoformat()}
