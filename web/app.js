@@ -55,6 +55,7 @@ const store = {
 
 const ICON = {
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
+  translate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h9M8.5 3v2M6 5c.6 3 2.6 5.6 5.5 7M11 5c-.8 3.6-3.5 6.6-7 8"/><path d="M13 21l4-9 4 9M14.5 18h5"/></svg>',
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
@@ -435,8 +436,12 @@ async function playerPage(eid) {
     });
     transcript.replaceChildren(...player.segs.map((s) => {
       const textEl = h("span", { class: "seg-text" }, s.words.map((w) => h("span", { class: "w" }, w.word)));
+      const trBtn = h("button", { class: "seg-tr-btn", "aria-label": "Translate this line", html: ICON.translate,
+        onclick: () => toggleTranslation(ep.id, s, trBtn) });
       const el = h("div", { class: "seg", dataset: { i: s.i } },
-        h("button", { class: "seg-time", onclick: () => { audio.currentTime = s.start; player.follow = true; followPill.hidden = true; audio.play(); } }, fmtTime(s.start)),
+        h("div", { class: "seg-head" },
+          h("button", { class: "seg-time", onclick: () => { audio.currentTime = s.start; player.follow = true; followPill.hidden = true; audio.play(); } }, fmtTime(s.start)),
+          trBtn),
         textEl);
       s.el = el; s.textEl = textEl;
       return el;
@@ -447,7 +452,7 @@ async function playerPage(eid) {
 
   transcript.addEventListener("click", (e) => {
     const seg = e.target.closest(".seg");
-    if (!seg || e.target.closest(".seg-time")) return;
+    if (!seg || e.target.closest(".seg-head, .seg-tr")) return;
     const s = player.segs[Number(seg.dataset.i)];
     const offset = caretOffset(s.textEl, e.clientX, e.clientY);
     if (offset === null || offset >= s.text.length) return;
@@ -507,6 +512,21 @@ async function deleteEpisode(ep, isVideo) {
     const listLeft = await api(`/api/podcasts/${podcast_id}/episodes?limit=1`).then(() => true, () => false);
     location.hash = listLeft ? `#/podcast/${podcast_id}` : "#/";
   } catch (e) {
+    toast(e.message, 4000);
+  }
+}
+
+// On-demand translation of one line (Settings → Translation). Tap again to hide it.
+async function toggleTranslation(eid, seg, btn) {
+  const shown = seg.el.querySelector(".seg-tr");
+  if (shown) { shown.remove(); btn.classList.remove("on"); return; }
+  btn.classList.add("on");
+  const box = h("div", { class: "seg-tr" }, "…");
+  seg.el.append(box);
+  try {
+    box.textContent = (await api(`/api/episodes/${eid}/translate`, { json: { index: seg.i } })).text;
+  } catch (e) {
+    box.remove(); btn.classList.remove("on");
     toast(e.message, 4000);
   }
 }
@@ -1080,6 +1100,24 @@ async function ytChannelPage(channelId) {
   load();
 }
 
+// Target language and model for on-demand line translations (OpenRouter).
+const TRANSLATION_LANGUAGES = ["English", "French", "Spanish", "German", "Italian", "Portuguese", "Dutch", "Polish",
+  "Russian", "Ukrainian", "Turkish", "Arabic", "Hindi", "Indonesian", "Vietnamese", "Thai", "Korean", "Chinese (Simplified)", "Chinese (Traditional)"];
+function translationSettings(prefs) {
+  const lang = h("select", { class: "field setting-field", "aria-label": "Translate into" },
+    ...[...new Set([prefs.translation_language, ...TRANSLATION_LANGUAGES])].map((l) => h("option", { value: l, selected: l === prefs.translation_language }, l)));
+  lang.addEventListener("change", async () => { await api("/api/settings", { method: "PUT", json: { translation_language: lang.value } }); toast(`Translations into ${lang.value}`, 1600); });
+  const model = h("input", { class: "field setting-field", value: prefs.translation_model, autocomplete: "off", "aria-label": "Translation model" });
+  model.addEventListener("change", async () => {
+    if (!model.value.trim()) { model.value = prefs.translation_model; return; }
+    await api("/api/settings", { method: "PUT", json: { translation_model: model.value.trim() } }); toast("Model saved", 1400);
+  });
+  const row = (label, control, sub) => h("div", { class: "row" }, h("div", { class: "r-main" }, h("div", { class: "r-title" }, label), sub ? h("div", { class: "r-sub" }, sub) : null), control);
+  return h("div", {},
+    h("div", { class: "list" }, row("Translate into", lang), row("Model", model, "Any OpenRouter model")),
+    h("p", { class: "hint" }, "Tap the translate icon on a line of a transcript. Uses your OpenRouter key; a line costs a tiny fraction of a cent."));
+}
+
 async function settingsPage() {
   document.title = "Settings";
   const [list, st, prefs] = await Promise.all([loadDictionaries(), api("/api/status"), api("/api/settings")]);
@@ -1146,6 +1184,8 @@ async function settingsPage() {
       importBtn, file, importMsg,
       h("div", { class: "section-title" }, "Transcription"),
       transcriptionSettings(prefs),
+      h("div", { class: "section-title" }, "Translation"),
+      translationSettings(prefs),
       h("div", { class: "section-title" }, "Anki"),
       h("div", { class: "list" }, navRow("Anki", "Connection, decks, note types and fields", "#/anki")),
       h("div", { class: "section-title" }, "Status"),

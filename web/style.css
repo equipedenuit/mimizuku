@@ -301,3 +301,11 @@ button.yt-channel { font-size: 13px; color: var(--fg-2); text-align: left; max-w
 .yt-add[data-state="added"] { background: transparent; color: var(--ok); }
 .yt-channel-head { display: flex; align-items: center; gap: 12px; margin: 6px 0 14px; }
 .yt-channel-name { font-size: 20px; font-weight: 750; }
+
+/* ---------- line translations ---------- */
+.seg-head { display: flex; align-items: center; justify-content: space-between; }
+.seg-tr-btn { width: 30px; height: 26px; margin: -4px -6px -4px 0; display: grid; place-items: center; color: var(--fg-3); opacity: .55; border-radius: 8px; }
+.seg-tr-btn svg { width: 18px; height: 18px; }
+.seg.active .seg-tr-btn, .seg-tr-btn.on { opacity: 1; }
+.seg-tr-btn.on { color: var(--accent); background: var(--accent-soft); }
+.seg-tr { margin-top: 6px; font-size: 15px; line-height: 1.5; color: var(--fg-2); }

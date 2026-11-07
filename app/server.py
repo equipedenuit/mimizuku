@@ -183,6 +183,20 @@ def transcript(eid: str):
     return FileResponse(path, media_type="application/json")
 
 
+@app.post("/api/episodes/{eid}/translate")
+async def translate(eid: str, request: Request):
+    from . import translate as tr
+    index = int((await request.json()).get("index", -1))
+    try:
+        return {"text": tr.translate_line(eid, index), "language": db.get_settings()["translation_language"]}
+    except FileNotFoundError:
+        raise HTTPException(404, "not transcribed yet")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        raise HTTPException(502, str(e))
+
+
 @app.post("/api/episodes/{eid}/transcribe")
 def transcribe(eid: str):
     with connect() as conn:

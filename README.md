@@ -13,6 +13,7 @@ Mimizuku runs on your own computer: your graphics card turns the audio into text
   - **Whisper large-v3** on your graphics card: free and private. A 15-minute episode takes about 30 seconds.
   - **MAI-Transcribe-2** online (Microsoft, through [OpenRouter](https://openrouter.ai)): more accurate on hard speech, a few seconds per episode, about $0.10 per hour of audio. It needs an OpenRouter API key, and the audio is sent to Microsoft.
 - **Player**: the transcript scrolls with the audio and highlights each word as it is spoken. Jump between sentences, loop a sentence, change the speed.
+- **Translations on demand**: tap the translate icon on any line to see it in your language (with the neighbouring lines as context). Uses an OpenRouter key; a line costs a tiny fraction of a cent. Choose the language in **Settings → Translation**.
 - **Dictionary**: tap a word to see its definition. Conjugated forms are recognized (見放してない → 見放す). Works with any Yomitan dictionary. Words you already have in Anki, in any deck, are marked. Tap a word inside a definition to look it up too, then go back.
 - **Anki**: one tap creates a card with the word, the sentence, the sentence audio, the word's pronunciation and the definitions. Cards from videos also get a picture of the scene.
 

@@ -29,6 +29,11 @@ CREATE TABLE IF NOT EXISTS episodes (
     queued_at REAL, transcribed_at REAL
 );
 CREATE INDEX IF NOT EXISTS episodes_podcast ON episodes(podcast_id, pub_date DESC);
+CREATE TABLE IF NOT EXISTS translations (
+    episode_id TEXT NOT NULL, seg_index INTEGER NOT NULL, lang TEXT NOT NULL,
+    text TEXT NOT NULL,
+    PRIMARY KEY (episode_id, seg_index, lang)
+);
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -92,7 +97,9 @@ SETTING_DEFAULTS = {
     "anki_allow_duplicates": "0",
     "dict_colors": "{}",
     "transcription_engine": "whisper",     # "whisper" (local GPU) or "mai" (MAI-Transcribe-2 online)
-    "openrouter_key": "",                  # OpenRouter API key for the "mai" engine                   # {dictionary title: badge colour}, kept when the order changes
+    "openrouter_key": "",                  # OpenRouter API key (MAI-Transcribe and translations)
+    "translation_language": "English",     # target language of on-demand line translations
+    "translation_model": "anthropic/claude-haiku-5.5",  # OpenRouter model used to translate                   # {dictionary title: badge colour}, kept when the order changes
 }
 
 # Badge colours for dictionaries: muted, far apart in hue, readable with white text.
