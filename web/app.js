@@ -576,23 +576,49 @@ async function markKnownWords(bodyEl, query) {
   for (const e of entries) {
     const decks = known[e.dataset.expression];
     if (!decks) continue;
-    e.querySelector(".entry-head").after(h("div", { class: "known-badge", title: decks.join(", ") }, `✓ In Anki · ${decks.join(", ")}`));
-    e.querySelector(".anki-btn")?.classList.add("anki-btn-known");
+    const btn = e.querySelector(".anki-btn");
+    if (!btn || btn.dataset.state) continue;
+    btn.classList.add("anki-btn-known");
+    btn.dataset.known = "1";
+    btn.title = `In Anki: ${decks.join(", ")}`;
+    btn.setAttribute("aria-label", btn.title);
+    btn.innerHTML = KNOWN_ICON;
   }
 }
+
+// A stable colour per dictionary, for its badge (like Hachidori).
+function dictColor(name) {
+  let hash = 0;
+  for (const ch of name) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
+  return `hsl(${hash % 360} 62% 46%)`;
+}
+
+const KNOWN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/></svg>';
 
 function renderEntry(entry, matchLength) {
   const word = entry.reading && entry.reading !== entry.expression
     ? h("ruby", {}, entry.expression, h("rt", {}, entry.reading))
     : h("span", {}, entry.expression);
-  const ankiBtn = h("button", { class: "anki-btn", onclick: () => addCard(entry, ankiBtn, matchLength) }, "+ Anki");
+  const ankiBtn = h("button", { class: "anki-btn", onclick: () => {
+    // Already in Anki: the first tap only says so, a second tap adds another card.
+    if (ankiBtn.dataset.known && !ankiBtn.dataset.confirm) {
+      ankiBtn.dataset.confirm = "1";
+      toast(`Already in Anki (${ankiBtn.title.replace(/^In Anki: /, "")}). Tap again to add another card.`, 3000);
+      return;
+    }
+    addCard(entry, ankiBtn, matchLength);
+  } }, "+ Anki");
+  // One box per dictionary, holding all its definitions for this word.
+  const groups = [];
+  for (const d of entry.definitions) {
+    if (groups.at(-1)?.dictionary !== d.dictionary) groups.push({ dictionary: d.dictionary, defs: [] });
+    groups.at(-1).defs.push(d);
+  }
   return h("div", { class: "entry", dataset: { expression: entry.expression } },
     h("div", { class: "entry-head" }, h("div", { class: "entry-word" }, word), sheet.ctx ? ankiBtn : null),
-    // One label per dictionary, even when it has several entries for this word.
-    entry.definitions.map((d, i, all) => h("div", { class: "dict-block" },
-      i === 0 || all[i - 1].dictionary !== d.dictionary
-        ? h("div", { class: "dict-label" }, d.dictionary.replace(/\s*\[.*\]$/, "")) : null,
-      renderGlossary(d))));
+    groups.map((g) => h("div", { class: "dict-block" },
+      h("div", { class: "dict-label", style: `background:${dictColor(g.dictionary)}` }, g.dictionary.replace(/\s*\[.*\]$/, "")),
+      g.defs.map((d) => renderGlossary(d)))));
 }
 
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);

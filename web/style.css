@@ -207,16 +207,17 @@ a { color: var(--accent); }
   padding: 8px 12px; border-radius: 10px; font-size: 14px; font-weight: 700;
   background: var(--accent-soft); color: var(--accent);
 }
-.anki-btn-known { background: var(--surface-2); color: var(--fg-2); }
-.known-badge { margin: 4px 0 2px; font-size: 13px; font-weight: 650; color: var(--ok); }
+.anki-btn-known { padding: 6px; background: transparent; color: var(--ok); border: 1.5px solid var(--ok); border-radius: 9px; }
+.anki-btn-known svg { width: 22px; height: 22px; display: block; }
 .anki-btn[data-state="added"] { background: transparent; color: var(--ok); }
 .anki-btn[data-state="pending"] { background: transparent; color: var(--warn); }
 .anki-btn[data-state="error"] { background: transparent; color: var(--danger); }
-.dict-block { margin-top: 10px; }
+.dict-block { margin-top: 10px; padding: 10px 12px 12px; border: 1px solid var(--line); border-radius: 12px; }
 .dict-label {
   display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .02em;
-  padding: 3px 8px; border-radius: 6px; background: var(--surface-2); color: var(--fg-2); margin-bottom: 4px;
+  padding: 3px 9px; border-radius: 999px; color: #fff; margin-bottom: 6px;
 }
+.dict-block > .gsm-hoshidicts-glossary-content + .gsm-hoshidicts-glossary-content { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); }
 .dict-block .gsm-hoshidicts-glossary-content { font-size: 16px; line-height: 1.55; }
 .no-result { color: var(--fg-3); padding: 18px 0; text-align: center; }
 
