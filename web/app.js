@@ -77,23 +77,15 @@ async function loadDictionaries() {
   const list = await api("/api/dictionaries");
   dicts.byTitle = new Map(list.map((d) => [d.title, d]));
   document.querySelectorAll("style[data-hoshidicts-dictionary-style]").forEach((s) => s.remove());
-  // Dictionaries ship their own CSS, and some enlarge headwords or examples (1.3em…), which
-  // made the boxes look uneven. Enlargements are capped at the normal size. When a dictionary
-  // enlarges its whole body instead (明鏡: [data-sc-body] 1.25em, with smaller parts inside),
-  // its base size is divided by the same factor, so its main text lands at the normal size too.
-  const bodyScale = {};
-  const evenSizes = (title, css) => css.replace(/([^{}@]+)\{([^{}]*)\}/g, (rule, selector, body) =>
-    rule.replace(/font-size\s*:\s*(\d*\.?\d+)(em|%)/g, (m, v, unit) => {
-      const scale = unit === "%" ? Number(v) / 100 : Number(v);
-      if (scale <= 1) return m;
-      if (/data-sc-body/.test(selector)) { bodyScale[title] = Math.max(bodyScale[title] || 1, scale); return m; }
-      return "font-size: 1em";
-    }));
-  const enabled = list.filter((d) => d.enabled && d.styles).map((d) => ({ dictionary: d.title, styles: evenSizes(d.title, d.styles) }));
-  HDGlossary.applyDictionaryStyles(document, document.head, Date.now(), enabled);
-  const compensate = Object.entries(bodyScale).map(([title, k]) =>
-    `.gsm-hoshidicts-glossary-content[data-hoshidicts-dictionary="${CSS.escape(title)}"] { font-size: calc(1em / ${k}); }`).join("\n");
-  document.head.append(h("style", { "data-hoshidicts-dictionary-style": "even-sizes" }, compensate));
+  // Dictionaries ship their own CSS, which may enlarge headwords or examples a lot (1.33em…).
+  // Enlargements are capped at the normal size; the overall size is then evened out by normalizeSizes().
+  const capSizes = (css) => css.replace(/font-size\s*:\s*(\d*\.?\d+)(em|%)/g, (m, v, unit) => {
+    const scale = unit === "%" ? Number(v) / 100 : Number(v);
+    return scale > 1 ? "font-size: 1em" : m;
+  });
+  HDGlossary.applyDictionaryStyles(document, document.head, Date.now(),
+    list.filter((d) => d.enabled && d.styles).map((d) => ({ dictionary: d.title, styles: capSizes(d.styles) })));
+  dictScale.clear();
   dicts.loaded = true;
   return list;
 }
@@ -601,6 +593,7 @@ async function renderLookup() {
     return;
   }
   bodyEl.replaceChildren(nav || "", ...res.entries.map((entry) => renderEntry(entry, isRoot ? res.length : 0)));
+  normalizeSizes(bodyEl);
   bodyEl.scrollTop = 0;
   markKnownWords(bodyEl, query);
 }
@@ -621,6 +614,35 @@ async function markKnownWords(bodyEl, query) {
     btn.title = `In Anki: ${decks.join(", ")}`;
     btn.setAttribute("aria-label", btn.title);
     btn.innerHTML = KNOWN_ICON;
+  }
+}
+
+// Every dictionary's main text should read at the same size (16px), whatever its own CSS does.
+// The size most of its characters get is measured once per dictionary, and the dictionary is
+// scaled so that this size becomes 16px. Its internal proportions (headwords, notes) are kept.
+const TEXT_PX = 16;
+const dictScale = new Map();
+const NOT_MAIN_TEXT = 'rt, [data-sc-content*="example"], [data-sc-content="attribution"], [data-sc-content*="info"], ' +
+  '[data-sc-content*="note"], [data-sc-content*="xref"], [data-sc-content*="forms"], [data-sc-class*="tag"], .tag';
+function normalizeSizes(root) {
+  for (const box of root.querySelectorAll(".gsm-hoshidicts-glossary-content")) {
+    const title = box.dataset.hoshidictsDictionary;
+    if (!dictScale.has(title)) {
+      const chars = new Map();
+      const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const node = walker.currentNode, n = node.textContent.trim().length;
+        // Only the definitions count: not furigana, examples and their translations, tags or sources.
+        if (!n || node.parentElement.closest(NOT_MAIN_TEXT)) continue;
+        const px = Math.round(parseFloat(getComputedStyle(node.parentElement).fontSize) * 10) / 10;
+        chars.set(px, (chars.get(px) || 0) + n);
+      }
+      if (!chars.size) continue;
+      const main = [...chars].sort((a, b) => b[1] - a[1])[0][0];
+      dictScale.set(title, TEXT_PX / main);
+    }
+    const k = dictScale.get(title);
+    if (Math.abs(k - 1) > 0.02) box.style.fontSize = `${k}em`;
   }
 }
 
