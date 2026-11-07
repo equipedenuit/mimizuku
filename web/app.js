@@ -161,8 +161,8 @@ async function libraryPage() {
 
   view.append(
     h("header", { class: "topbar" },
-      h("h1", {}, "Podcasts"),
-      iconBtn("plus", "Add a podcast", () => { form.hidden = !form.hidden; if (!form.hidden) input.focus(); }),
+      h("h1", {}, "Library"),
+      iconBtn("plus", "Add a podcast or video", () => { form.hidden = !form.hidden; if (!form.hidden) input.focus(); }),
       iconBtn("gear", "Settings", () => (location.hash = "#/settings"))),
     h("div", { class: "page" }, form,
       podcasts.length ? grid : h("p", { class: "empty" }, "Add a podcast with its Spotify, Apple Podcasts or RSS link, or a YouTube video.")));
