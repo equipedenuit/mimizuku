@@ -586,11 +586,13 @@ async function markKnownWords(bodyEl, query) {
   }
 }
 
-// A stable colour per dictionary, for its badge (like Hachidori).
+// A stable colour per dictionary, for its badge (like Hachidori), from a muted palette that
+// matches the app's warm tones. White text stays readable on each of them.
+const DICT_COLORS = ["#b8553f", "#a8742a", "#6c8a3a", "#2f8a76", "#3d78a8", "#6a5fb0", "#9c5294", "#7d6650"];
 function dictColor(name) {
   let hash = 0;
   for (const ch of name) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
-  return `hsl(${hash % 360} 62% 46%)`;
+  return DICT_COLORS[hash % DICT_COLORS.length];
 }
 
 const KNOWN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/></svg>';
