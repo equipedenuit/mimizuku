@@ -1186,7 +1186,8 @@ async function statsPage() {
     if (kind === "month") return d.toLocaleDateString(undefined, { month: "narrow" });
     return String(d.getFullYear()).slice(2);
   };
-  const split = (p) => [p.video >= 60 ? `Videos ${fmtSpan(p.video)}` : "", p.seconds - p.video >= 60 ? `Podcasts ${fmtSpan(p.seconds - p.video)}` : ""].filter(Boolean).join(" · ");
+  const split = (p) => [p.video >= 60 ? `Videos ${fmtSpan(p.video)}` : "", p.seconds - p.video - (p.mikan || 0) >= 60 ? `Podcasts ${fmtSpan(p.seconds - p.video - (p.mikan || 0))}` : "",
+    p.mikan >= 60 ? `YouTube (Mikan) ${fmtSpan(p.mikan)}` : ""].filter(Boolean).join(" · ");
   const tile = (label, value, sub) => h("div", { class: "st-tile" },
     h("div", { class: "st-label" }, label), h("div", { class: "st-value" }, value), sub ? h("div", { class: "st-sub" }, sub) : null);
 
@@ -1252,7 +1253,8 @@ async function statsPage() {
       tile("All time", fmtSpan(st.total), `Since ${new Date(st.since + "T12:00").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`),
       tile("Daily average", fmtSpan(st.avg_day)),
       tile("Monthly average", fmtSpan(st.avg_month))),
-    h("div", { class: "st-card" }, h("div", { class: "st-card-head" }, h("div", { class: "st-card-title" }, "Activity"), legend), grid, hmTip)));
+    h("div", { class: "st-card" }, h("div", { class: "st-card-head" }, h("div", { class: "st-card-title" }, "Activity"), legend), grid, hmTip),
+    st.mikan ? h("p", { class: "hint" }, "Includes the time watched on YouTube in your browser, imported from the Mikan extension.") : null));
 }
 
 async function settingsPage() {

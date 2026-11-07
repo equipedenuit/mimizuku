@@ -62,6 +62,17 @@ def summary():
             "FROM activity a LEFT JOIN episodes e ON e.id = a.episode_id LEFT JOIN podcasts p ON p.id = e.podcast_id "
             "GROUP BY a.day").fetchall()
         lookups = conn.execute("SELECT day, word FROM lookups").fetchall()
+        # Time watched on YouTube in the browser, from the Mikan extension (if installed).
+        try:
+            from . import mikan
+            mikan_days = mikan.daily_seconds()
+        except Exception:
+            mikan_days = {}
+        days = {r["day"]: [r["s"] or 0, r["video"] or 0, 0.0] for r in rows}
+        for d, sec in mikan_days.items():
+            days.setdefault(d, [0.0, 0.0, 0.0])
+            days[d][0] += sec
+            days[d][2] += sec
         cards = [dt.date.fromtimestamp(r["created_at"]) for r in
                  conn.execute("SELECT created_at FROM anki_queue WHERE status != 'error'")]
         top_rows = lambda since: [dict(r) for r in conn.execute(
@@ -74,13 +85,14 @@ def summary():
             starts = [_bucket_start(d0, kind)]
             for _ in range(n - 1):
                 starts.insert(0, _previous(starts[0], kind))
-            index = {st: {"start": st.isoformat(), "seconds": 0.0, "video": 0.0, "lookups": 0, "words": set(), "cards": 0}
+            index = {st: {"start": st.isoformat(), "seconds": 0.0, "video": 0.0, "mikan": 0.0, "lookups": 0, "words": set(), "cards": 0}
                      for st in starts}
-            for r in rows:
-                b = index.get(_bucket_start(dt.date.fromisoformat(r["day"]), kind))
+            for d, (sec, video, mk) in days.items():
+                b = index.get(_bucket_start(dt.date.fromisoformat(d), kind))
                 if b:
-                    b["seconds"] += r["s"] or 0
-                    b["video"] += r["video"] or 0
+                    b["seconds"] += sec
+                    b["video"] += video
+                    b["mikan"] += mk
             for r in lookups:
                 b = index.get(_bucket_start(dt.date.fromisoformat(r["day"]), kind))
                 if b:
@@ -92,7 +104,7 @@ def summary():
                     b["cards"] += 1
             periods = [{**b, "words": len(b["words"])} for b in index.values()]
             tabs[kind] = {"periods": periods, "top": top_rows(periods[-1]["start"])}
-    per_day = {r["day"]: r["s"] or 0 for r in rows}
+    per_day = {d: v[0] for d, v in days.items()}
     streak, day = 0, d0
     if per_day.get(day.isoformat(), 0) < STREAK_MIN_S:
         day -= dt.timedelta(days=1)  # today not started yet: the streak still counts up to yesterday
@@ -109,5 +121,5 @@ def summary():
     heatmap = [{"day": (start + dt.timedelta(days=i)).isoformat(),
                 "seconds": per_day.get((start + dt.timedelta(days=i)).isoformat(), 0)}
                for i in range((d0 - start).days + 1)]
-    return {"tabs": tabs, "streak": streak, "total": total, "heatmap": heatmap,
+    return {"tabs": tabs, "streak": streak, "total": total, "heatmap": heatmap, "mikan": bool(mikan_days),
             "avg_day": total / days_tracked, "avg_month": total / months_tracked, "since": first.isoformat()}
