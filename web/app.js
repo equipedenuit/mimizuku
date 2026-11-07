@@ -55,6 +55,7 @@ const store = {
 
 const ICON = {
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></svg>',
@@ -132,6 +133,8 @@ async function route() {
     else if (page === "episode") await playerPage(id);
     else if (page === "settings") await settingsPage();
     else if (page === "anki") await ankiPage();
+    else if (page === "yt") await ytSearchPage();
+    else if (page === "yt-channel") await ytChannelPage(id);
     else if (page === "anki-format" && id in FORMAT_NAMES) await ankiFormatPage(id);
     else await libraryPage();
   } catch (e) {
@@ -201,6 +204,7 @@ async function libraryPage() {
   view.append(
     h("header", { class: "topbar" },
       h("h1", {}, "Library"),
+      iconBtn("search", "Search YouTube", () => (location.hash = "#/yt")),
       iconBtn("plus", "Add a podcast or video", () => { form.hidden = !form.hidden; if (!form.hidden) input.focus(); }),
       iconBtn("gear", "Settings", () => (location.hash = "#/settings"))),
     h("div", { class: "page" }, form,
@@ -988,6 +992,92 @@ function transcriptionSettings(prefs) {
       keyRow),
     h("p", { class: "hint" }, "Whisper runs on your graphics card for free. MAI-Transcribe-2 is more accurate on hard speech and takes a few seconds, " +
       "but the audio is sent to Microsoft through OpenRouter and costs about $0.10 per hour of audio."));
+}
+
+// ---------------------------------------------------------------- YouTube browser
+// Search YouTube and browse channels from the phone; the computer fetches the results (yt-dlp).
+const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
+
+function ytRow(item) {
+  const add = item.kind === "channel" ? null : h("button", { class: "yt-add", dataset: { state: item.added ? "added" : "" },
+    onclick: async (e) => {
+      e.stopPropagation();
+      if (item.added) return;
+      add.disabled = true; add.textContent = "…";
+      try {
+        await api("/api/podcasts", { json: { link: item.url } });
+        item.added = true; add.dataset.state = "added"; add.textContent = "✓ Added";
+        toast(item.kind === "playlist" ? "Playlist added to your library" : "Video added to your YouTube list", 1800);
+      } catch (err) { toast(err.message, 4000); add.textContent = "+ Add"; }
+      add.disabled = false;
+    } }, item.added ? "✓ Added" : "+ Add");
+  const openChannel = (e) => { e.stopPropagation(); if (item.channel_id) location.hash = `#/yt-channel/${item.channel_id}`; };
+  const meta = item.kind === "video" ? [item.duration ? fmtTime(item.duration) : "", item.views ? `${compact.format(item.views)} views` : ""]
+    : item.kind === "playlist" ? ["Playlist"] : ["Channel"];
+  return h("div", { class: `yt-row yt-${item.kind}`, onclick: item.kind === "channel" ? openChannel : null },
+    item.thumb ? h("img", { class: item.kind === "channel" ? "yt-avatar" : "yt-thumb", src: item.thumb, alt: "", loading: "lazy" })
+      : h("div", { class: item.kind === "channel" ? "yt-avatar" : "yt-thumb" }),
+    h("div", { class: "yt-info" },
+      h("div", { class: "yt-title" }, item.title),
+      item.kind !== "channel" && item.channel ? h("button", { class: "yt-channel", onclick: openChannel }, item.channel) : null,
+      h("div", { class: "yt-meta" }, meta.filter(Boolean).join(" · "))),
+    add);
+}
+
+function ytTabs(tabs, current, onPick) {
+  const bar = h("div", { class: "lib-tabs" }, ...tabs.map(([id, label]) => h("button", { class: id === current ? "on" : "", onclick: (e) => {
+    bar.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === e.currentTarget));
+    onPick(id);
+  } }, label)));
+  return bar;
+}
+
+async function ytFill(box, loader) {
+  box.replaceChildren(h("p", { class: "empty" }, "Loading…"));
+  try {
+    const items = await loader();
+    box.replaceChildren(...(items.length ? items.map(ytRow) : [h("p", { class: "empty" }, "Nothing found.")]));
+  } catch (e) {
+    box.replaceChildren(h("p", { class: "empty" }, e.message));
+  }
+}
+
+async function ytSearchPage() {
+  document.title = "YouTube";
+  let kind = store.get("ytKind", "videos");
+  const input = h("input", { class: "field", type: "search", placeholder: "Search YouTube", value: store.get("ytQuery", ""), autocomplete: "off", enterkeyhint: "search" });
+  const results = h("div", { class: "yt-list" });
+  const run = () => {
+    const q = input.value.trim();
+    if (!q) return;
+    store.set("ytQuery", q);
+    input.blur();
+    ytFill(results, async () => (await api(`/api/yt/search?q=${encodeURIComponent(q)}&kind=${kind}`)).items);
+  };
+  const form = h("form", { class: "yt-search", onsubmit: (e) => { e.preventDefault(); run(); } }, input);
+  const tabs = ytTabs([["videos", "Videos"], ["playlists", "Playlists"], ["channels", "Channels"]], kind,
+    (id) => { kind = id; store.set("ytKind", id); run(); });
+  view.append(settingsHeader("YouTube", "#/"), h("div", { class: "page" }, form, h("div", { class: "lib-bar" }, tabs), results));
+  if (input.value) run(); else input.focus();
+}
+
+async function ytChannelPage(channelId) {
+  document.title = "Channel";
+  let tab = store.get("ytChannelTab", "playlists");
+  const results = h("div", { class: "yt-list" });
+  const head = h("div", { class: "yt-channel-head" });
+  const load = () => ytFill(results, async () => {
+    const d = await api(`/api/yt/channel/${encodeURIComponent(channelId)}?tab=${tab}`);
+    document.title = d.title;
+    head.replaceChildren(d.thumb ? h("img", { class: "yt-avatar", src: d.thumb, alt: "" }) : h("div", { class: "yt-avatar" }), h("div", { class: "yt-channel-name" }, d.title));
+    return d.items;
+  });
+  const tabs = ytTabs([["playlists", "Playlists"], ["videos", "Videos"]], tab, (id) => { tab = id; store.set("ytChannelTab", id); load(); });
+  // Back returns to wherever the channel was opened from (search results or another channel page).
+  const header = h("header", { class: "topbar" }, iconBtn("back", "Back", () => history.back()),
+    h("div", { class: "title-sm" }, h("div", { class: "t1" }, "Channel")), h("span", { style: "width:40px" }));
+  view.append(header, h("div", { class: "page" }, head, h("div", { class: "lib-bar" }, tabs), results));
+  load();
 }
 
 async function settingsPage() {

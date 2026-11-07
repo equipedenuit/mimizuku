@@ -307,6 +307,28 @@ def _public_settings():
     return s
 
 
+@app.get("/api/yt/search")
+def yt_search(q: str, kind: str = "videos"):
+    from . import ytbrowse
+    try:
+        return {"items": ytbrowse.search(q.strip(), kind)}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        raise HTTPException(502, f"YouTube search failed: {e}")
+
+
+@app.get("/api/yt/channel/{channel_id}")
+def yt_channel(channel_id: str, tab: str = "playlists"):
+    from . import ytbrowse
+    try:
+        return ytbrowse.channel(channel_id, tab)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        raise HTTPException(502, f"Could not load this channel: {e}")
+
+
 @app.get("/api/settings")
 def get_settings():
     return {**_public_settings(), "anki_markers": anki.MARKERS}

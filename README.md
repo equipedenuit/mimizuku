@@ -8,6 +8,7 @@ Mimizuku runs on your own computer: your graphics card turns the audio into text
 
 - **Podcasts**: add a show with a Spotify, Apple Podcasts or RSS link. New episodes appear automatically.
 - **YouTube**: paste a video link to add it to your YouTube list, or a playlist link (`youtube.com/playlist?list=…`) to add the whole playlist as its own list. Nothing is downloaded until you press **Transcribe**: the video is then downloaded in up to 1080p, transcribed, and plays above its transcript. Refresh a playlist to get its new videos.
+- **YouTube search**: the 🔍 button searches YouTube for videos, playlists and channels, and opens a channel's playlists and videos. Add anything with one tap.
 - **Transcripts**: one button transcribes an episode. Choose the engine in **Settings → Transcription**:
   - **Whisper large-v3** on your graphics card: free and private. A 15-minute episode takes about 30 seconds.
   - **MAI-Transcribe-2** online (Microsoft, through [OpenRouter](https://openrouter.ai)): more accurate on hard speech, a few seconds per episode, about $0.10 per hour of audio. It needs an OpenRouter API key, and the audio is sent to Microsoft.
