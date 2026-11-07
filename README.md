@@ -1,16 +1,17 @@
 # Mimizuku 🦉
 
-**Listen to Japanese podcasts on your phone with a synchronized transcript, tap any word for its definition, and save sentences to Anki in one tap.**
+**Listen to Japanese podcasts and watch YouTube videos on your phone with a synchronized transcript, tap any word for its definition, and save sentences to Anki in one tap.**
 
 Mimizuku runs on your own computer: your graphics card turns the audio into text, and your phone displays a simple app to listen and read. It is free and private, with no subscription and no cloud service.
 
 ## Features
 
 - **Podcasts**: add a show with a Spotify, Apple Podcasts or RSS link. New episodes appear automatically.
+- **YouTube videos**: paste a video link. The video is downloaded in up to 1080p, transcribed automatically, and plays above its transcript.
 - **Transcripts**: one button transcribes an episode. A 15-minute episode takes about 30 seconds.
 - **Player**: the transcript scrolls with the audio and highlights each word as it is spoken. Jump between sentences, loop a sentence, change the speed.
 - **Dictionary**: tap a word to see its definition. Conjugated forms are recognized (見放してない → 見放す). Works with any Yomitan dictionary.
-- **Anki**: one tap creates a card with the word, the sentence, the sentence audio, the word's pronunciation and the definitions.
+- **Anki**: one tap creates a card with the word, the sentence, the sentence audio, the word's pronunciation and the definitions. Cards from videos also get a picture of the scene.
 
 ## Requirements
 
@@ -62,7 +63,7 @@ cd ~/mimizuku
 ./run-server.sh
 ```
 
-Open **http://127.0.0.1:8780** in a browser on your computer. Add a podcast with the **+** button, then press **Transcribe** on an episode to test it. Stop the app with **Ctrl+C**. Step 8 makes it start automatically.
+Open **http://127.0.0.1:8780** in a browser on your computer. Add a podcast or a YouTube video with the **+** button. Videos are transcribed automatically; for podcasts, press **Transcribe** on an episode. Stop the app with **Ctrl+C**. Step 8 makes it start automatically.
 
 ### 5. Add dictionaries
 
@@ -122,12 +123,14 @@ Mimizuku now starts with your computer. Check it with `systemctl --user status m
 | The app does not respond | Check that the computer is on and that `systemctl --user status mimizuku` shows *active*. |
 | Tailscale does not start after a system update | Restart the computer. |
 | A transcription fails | See the log: `tail -50 ~/mimizuku/data/worker.log` |
+| A YouTube video fails to download | Update the downloader: `uv pip install --python ~/mimizuku/.venv -U yt-dlp yt-dlp-ejs`, then press **Retry**. |
 | "Anki is closed" when adding a card | Open Anki on your computer; the card will be sent automatically. |
 
 ## Good to know
 
 - The graphics card is only used during transcription and is released 3 minutes after the last one.
-- Episodes, transcripts and dictionaries are stored in `~/mimizuku/data/`.
+- Episodes, videos, transcripts and dictionaries are stored on your computer in `~/mimizuku/data/`. Your phone only keeps your playback positions and speed.
+- A 1080p video takes roughly 150 to 250 MB per 10 minutes on your computer.
 - Restart: `systemctl --user restart mimizuku`. Logs: `journalctl --user -u mimizuku`.
 
 ## Credits and license

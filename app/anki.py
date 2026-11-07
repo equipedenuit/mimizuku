@@ -50,6 +50,18 @@ def _clip(episode_id, start, end):
     return out.stdout
 
 
+def _frame(episode_id, t):
+    """JPEG of the video at time t, or None for audio-only episodes."""
+    src = next(AUDIO_DIR.glob(f"{episode_id}.mp4"), None)
+    if src is None:
+        return None
+    out = subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-ss", f"{t:.3f}", "-i", str(src), "-frames:v", "1",
+         "-vf", "scale=-2:'min(480,ih)'", "-q:v", "4", "-f", "image2", "-c:v", "mjpeg", "-"],
+        capture_output=True, timeout=60)
+    return out.stdout or None
+
+
 def _word_audio(expression, reading):
     q = urllib.parse.urlencode({"term": expression, "reading": reading})
     try:
@@ -90,6 +102,10 @@ def send(card):
     if (data := _word_audio(card["expression"], card["reading"])) is not None:
         word_audio = f"podcast_word_{key}.mp3"
         _store(word_audio, data)
+    picture = ""
+    if (frame := _frame(card["episode_id"], (card["start"] + card["end"]) / 2)) is not None:
+        picture = f"podcast_{key}.jpg"
+        _store(picture, frame)
     fields = {
         "Expression": card["expression"],
         "ExpressionReading": card["reading"],
@@ -98,6 +114,7 @@ def send(card):
         "Sentence": card["sentence_html"],
         "SentenceAudio": f"[sound:{sentence_audio}]",
         "Glossary": card["glossary_html"],
+        "Picture": f'<img src="{picture}">' if picture else "",
         "IsWordAndSentenceCard": "Y",  # same card type as the Hachidori notes
         "MiscInfo": card.get("source", ""),
     }

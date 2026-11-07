@@ -85,6 +85,10 @@ def podcasts():
 async def add_podcast(request: Request):
     link = (await request.json()).get("link", "")
     try:
+        if feeds.youtube_id(link):
+            pid, eid = feeds.add_youtube_video(link)
+            ensure_worker()  # download and transcribe it right away
+            return {"id": pid, "episode": eid}
         pid = feeds.refresh(feeds.resolve_feed_url(link))
     except Exception as e:
         raise HTTPException(400, str(e))
@@ -97,7 +101,8 @@ def refresh_podcast(pid: int):
         row = conn.execute("SELECT feed_url FROM podcasts WHERE id=?", (pid,)).fetchone()
     if not row:
         raise HTTPException(404)
-    feeds.refresh(row["feed_url"])
+    if row["feed_url"] != feeds.YOUTUBE_FEED:
+        feeds.refresh(row["feed_url"])
     return {"ok": True}
 
 
@@ -135,7 +140,8 @@ def episode(eid: str):
         p = conn.execute("SELECT id, title, image FROM podcasts WHERE id=?", (e["podcast_id"],)).fetchone()
     e = dict(e)
     e["podcast"] = dict(p)
-    e["local_audio"] = next(AUDIO_DIR.glob(f"{eid}.*"), None) is not None
+    e["local_audio"] = any(not p.name.endswith(".part") for p in AUDIO_DIR.glob(f"{eid}.*"))
+    e["media"] = "video" if feeds.is_youtube(e["audio_url"] or "") else "audio"
     return e
 
 
@@ -164,8 +170,8 @@ def audio(eid: str):
     if path is None:
         with connect() as conn:
             e = conn.execute("SELECT audio_url FROM episodes WHERE id=?", (eid,)).fetchone()
-        if not e:
-            raise HTTPException(404)
+        if not e or feeds.is_youtube(e["audio_url"] or ""):
+            raise HTTPException(404, "not downloaded yet")  # YouTube can't be streamed directly
         return RedirectResponse(e["audio_url"])  # not downloaded yet: stream from the podcast host
     # FileResponse answers Range requests, which iOS Safari needs to play and seek audio.
     return FileResponse(path, media_type=mimetypes.guess_type(path.name)[0] or "audio/mp4")

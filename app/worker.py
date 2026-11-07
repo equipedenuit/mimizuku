@@ -9,9 +9,12 @@ import json
 import logging
 import os
 import sys
+import tempfile
 import time
 import urllib.parse
 import urllib.request
+
+from pathlib import Path
 
 from .db import AUDIO_DIR, DATA, TRANSCRIPT_DIR, connect
 
@@ -36,8 +39,36 @@ def next_job():
         return dict(row) if row else None
 
 
+def download_youtube(ep):
+    """Download a YouTube video as an MP4 that iPhones can play (H.264 + AAC, 1080p at most)."""
+    import yt_dlp
+
+    dest = AUDIO_DIR / f"{ep['id']}.mp4"
+    if dest.exists() and dest.stat().st_size > 0:
+        return dest
+    with tempfile.TemporaryDirectory(dir=AUDIO_DIR) as tmp:
+        def hook(d):
+            total = d.get("total_bytes") or d.get("total_bytes_estimate")
+            if d.get("status") == "downloading" and total:
+                set_status(ep["id"], "downloading", progress=min(d.get("downloaded_bytes", 0) / total, 1))
+        opts = {
+            "quiet": True, "no_warnings": True, "noplaylist": True,
+            "format": "bv*[vcodec^=avc1][height<=1080]+ba[ext=m4a]/b[ext=mp4][vcodec^=avc1]/bv*[height<=1080]+ba/b",
+            "merge_output_format": "mp4",
+            "outtmpl": str(Path(tmp) / "video.%(ext)s"),
+            "progress_hooks": [hook],
+        }
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            ydl.download([ep["audio_url"]])
+        out = next(Path(tmp).glob("video.mp4"), None) or next(Path(tmp).glob("video.*"))
+        out.replace(dest)
+    return dest
+
+
 def download(ep):
     url = ep["audio_url"]
+    if url.startswith("https://www.youtube.com/watch?v="):
+        return download_youtube(ep)
     ext = os.path.splitext(urllib.parse.urlparse(url).path)[1].lower()
     if ext not in (".mp3", ".m4a", ".aac", ".ogg", ".opus", ".wav"):
         ext = ".m4a"

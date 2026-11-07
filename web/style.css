@@ -129,6 +129,8 @@ a { color: var(--accent); }
 /* ---------- player ---------- */
 .player { display: flex; flex-direction: column; height: 100dvh; }
 .player .topbar { position: relative; }
+.video-box { flex: none; background: #000; }
+.video-box video { display: block; width: 100%; max-height: 38dvh; aspect-ratio: 16 / 9; object-fit: contain; background: #000; }
 .transcript {
   flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
   padding: 18vh 22px 40vh; scroll-behavior: auto;

@@ -135,7 +135,7 @@ window.addEventListener("hashchange", route);
 async function libraryPage() {
   document.title = "Mimizuku";
   const podcasts = await api("/api/podcasts");
-  const input = h("input", { class: "field", type: "url", placeholder: "Spotify, Apple Podcasts or RSS link", autocomplete: "off" });
+  const input = h("input", { class: "field", type: "url", placeholder: "Podcast (Spotify, Apple, RSS) or YouTube video link", autocomplete: "off" });
   const addBtn = h("button", { class: "btn", type: "submit" }, "Add");
   const form = h("form", {
     class: "add-form", hidden: podcasts.length > 0,
@@ -144,8 +144,8 @@ async function libraryPage() {
       if (!input.value.trim()) return;
       addBtn.disabled = true; addBtn.textContent = "…";
       try {
-        const { id } = await api("/api/podcasts", { json: { link: input.value } });
-        location.hash = `#/podcast/${id}`;
+        const { id, episode } = await api("/api/podcasts", { json: { link: input.value } });
+        location.hash = episode ? `#/episode/${episode}` : `#/podcast/${id}`;
       } catch (err) {
         toast(err.message, 5000);
         addBtn.disabled = false; addBtn.textContent = "Add";
@@ -165,7 +165,7 @@ async function libraryPage() {
       iconBtn("plus", "Add a podcast", () => { form.hidden = !form.hidden; if (!form.hidden) input.focus(); }),
       iconBtn("gear", "Settings", () => (location.hash = "#/settings"))),
     h("div", { class: "page" }, form,
-      podcasts.length ? grid : h("p", { class: "empty" }, "Add your first podcast with its Spotify, Apple Podcasts or RSS link.")));
+      podcasts.length ? grid : h("p", { class: "empty" }, "Add a podcast with its Spotify, Apple Podcasts or RSS link, or a YouTube video.")));
 }
 
 // ---------------------------------------------------------------- podcast page
@@ -251,8 +251,16 @@ async function podcastPage(pid) {
 }
 
 // ---------------------------------------------------------------- player
-const audio = new Audio();
-audio.preload = "metadata";
+// One media element per kind: podcasts play in an <audio> (keeps playing on the lock screen),
+// YouTube videos in a <video> shown above the transcript. `audio` points to the current one.
+const audioEl = new Audio();
+audioEl.preload = "metadata";
+const videoEl = document.createElement("video");
+videoEl.preload = "metadata";
+videoEl.playsInline = true;
+videoEl.setAttribute("playsinline", "");
+videoEl.addEventListener("click", () => (videoEl.paused ? videoEl.play() : videoEl.pause()));
+let audio = audioEl;
 const player = { ep: null, segs: [], active: -1, follow: true, loop: false, raf: 0 };
 const SPEEDS = [0.75, 0.9, 1, 1.25, 1.5];
 
@@ -273,8 +281,12 @@ async function playerPage(eid) {
   player.active = -1;
   player.follow = true;
   document.title = ep.title;
+  const isVideo = ep.media === "video";
+  const media = isVideo ? videoEl : audioEl;
+  if (media !== audio) { audio.pause(); audio = media; }
 
   const transcript = h("div", { class: "transcript" });
+  const videoBox = isVideo ? h("div", { class: "video-box" }, videoEl) : null;
   const followPill = h("button", { class: "follow-pill", hidden: true, onclick: () => { player.follow = true; followPill.hidden = true; scrollToActive(true); } }, "Back to current line");
   const scrubber = h("input", { class: "scrubber", type: "range", min: 0, max: 1000, value: 0, step: 1, "aria-label": "Position" });
   const tCur = h("span", {}, "0:00"), tDur = h("span", {}, fmtDur(ep.duration) ? fmtTime(ep.duration) : "0:00");
@@ -296,7 +308,7 @@ async function playerPage(eid) {
       iconBtn("back", "Back", () => (location.hash = `#/podcast/${ep.podcast_id}`)),
       h("div", { class: "title-sm" }, h("div", { class: "t1" }, ep.title), h("div", { class: "t2" }, ep.podcast.title)),
       h("span", { style: "width:40px" })),
-    transcript, followPill,
+    videoBox, transcript, followPill,
     h("div", { class: "controls" },
       scrubber, h("div", { class: "times" }, tCur, tDur),
       h("div", { class: "buttons" },
@@ -308,17 +320,20 @@ async function playerPage(eid) {
 
   // --- audio
   const posKey = `pos:${eid}`;
-  if (audio.dataset.eid !== eid) {
+  // A YouTube video can only be played once it has been downloaded to the computer.
+  player.loadMedia = (available) => {
+    if (audio.dataset.eid === eid || (isVideo && !available)) return;
     audio.src = `/api/episodes/${eid}/audio`;
     audio.dataset.eid = eid;
     const saved = store.get(posKey, 0);
     if (saved > 1) audio.addEventListener("loadedmetadata", () => { audio.currentTime = saved; }, { once: true });
-  }
+  };
+  player.loadMedia(ep.local_audio);
   audio.playbackRate = speed;
   if ("mediaSession" in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({
       title: ep.title, artist: ep.podcast.title,
-      artwork: ep.podcast.image ? [{ src: ep.podcast.image, sizes: "512x512" }] : [],
+      artwork: (ep.image || ep.podcast.image) ? [{ src: ep.image || ep.podcast.image, sizes: "512x512" }] : [],
     });
     navigator.mediaSession.setActionHandler("previoustrack", () => stepSentence(-1));
     navigator.mediaSession.setActionHandler("nexttrack", () => stepSentence(1));
@@ -456,12 +471,13 @@ async function showTranscribePrompt(ep, box, onDone) {
         h("p", {}, e.status === "error" ? `Transcription failed: ${e.error || ""}` : "This episode is not transcribed yet. You can already listen to it."),
         h("button", { class: "btn", onclick: async () => { await api(`/api/episodes/${ep.id}/transcribe`, { method: "POST" }); poll(); } }, "Transcribe episode"));
     } else {
-      const label = { queued: "Waiting for the GPU…", downloading: "Downloading episode…", transcribing: "Transcribing…" }[e.status] || "";
+      const label = { queued: "Waiting for the GPU…", downloading: "Downloading…", transcribing: "Transcribing…" }[e.status] || "";
       body.replaceChildren(h("div", { class: "progress-ring" }, `${pct}%`), h("p", {}, label));
     }
   };
   const poll = async () => {
     const e = await api(`/api/episodes/${ep.id}`);
+    player.loadMedia?.(e.local_audio);
     if (e.status === "done") { onDone(await api(`/api/episodes/${ep.id}/transcript`)); return; }
     render(e);
     if (["queued", "downloading", "transcribing"].includes(e.status)) player.pollTimer = setTimeout(poll, 2000);

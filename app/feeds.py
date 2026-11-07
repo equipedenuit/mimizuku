@@ -106,9 +106,54 @@ def refresh(feed_url):
     return pid
 
 
+YOUTUBE_FEED = "youtube:videos"  # pseudo-feed holding the YouTube videos added one by one
+_YT_ID = re.compile(r"(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|live/|embed/)|youtu\.be/)([\w-]{11})")
+
+
+def youtube_id(link):
+    m = _YT_ID.search(link.strip())
+    return m.group(1) if m else None
+
+
+def youtube_url(vid):
+    return f"https://www.youtube.com/watch?v={vid}"
+
+
+def is_youtube(url):
+    return url.startswith("https://www.youtube.com/watch?v=")
+
+
+def add_youtube_video(link):
+    """Add one YouTube video to the "YouTube" list. Returns (podcast id, episode id)."""
+    import yt_dlp  # imported lazily: only needed for YouTube links
+
+    vid = youtube_id(link)
+    if not vid:
+        raise ValueError("this YouTube link has no video ID")
+    with yt_dlp.YoutubeDL({"quiet": True, "no_warnings": True, "noplaylist": True}) as ydl:
+        info = ydl.extract_info(youtube_url(vid), download=False, process=False)
+    upload = info.get("upload_date")  # YYYYMMDD
+    pub = time.mktime(time.strptime(upload, "%Y%m%d")) if upload else time.time()
+    thumb = info.get("thumbnail") or f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+    eid = hashlib.sha1(f"{YOUTUBE_FEED}\n{vid}".encode()).hexdigest()[:16]
+    with connect() as conn:
+        conn.execute(
+            "INSERT INTO podcasts(feed_url, title, author, image, description, refreshed_at) VALUES (?,?,?,?,?,?) "
+            "ON CONFLICT(feed_url) DO UPDATE SET image=excluded.image, refreshed_at=excluded.refreshed_at",
+            (YOUTUBE_FEED, "YouTube", "Videos you added", thumb, "", time.time()))
+        pid = conn.execute("SELECT id FROM podcasts WHERE feed_url=?", (YOUTUBE_FEED,)).fetchone()["id"]
+        conn.execute(
+            "INSERT INTO episodes(id, podcast_id, guid, title, description, image, pub_date, duration, audio_url, "
+            "status, queued_at) VALUES (?,?,?,?,?,?,?,?,?,'queued',?) ON CONFLICT(id) DO NOTHING",
+            (eid, pid, vid, info.get("title") or vid,
+             f"{info.get('channel') or info.get('uploader') or ''}\n\n{info.get('description') or ''}".strip(),
+             thumb, pub, info.get("duration"), youtube_url(vid), time.time()))
+    return pid, eid
+
+
 def refresh_all(log=print):
     with connect() as conn:
-        urls = [r["feed_url"] for r in conn.execute("SELECT feed_url FROM podcasts")]
+        urls = [r["feed_url"] for r in conn.execute("SELECT feed_url FROM podcasts") if r["feed_url"] != YOUTUBE_FEED]
     for url in urls:
         try:
             refresh(url)
