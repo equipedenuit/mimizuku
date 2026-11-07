@@ -1,83 +1,88 @@
 # Mimizuku 🦉
 
-Lecteur de podcasts japonais pour iPhone, servi par le PC : transcription locale avec Whisper, texte synchronisé mot à mot, dictionnaire au toucher façon Yomitan, et création de cartes Anki avec l'extrait audio.
+**Listen to Japanese podcasts on your phone, with a live transcript you can tap for definitions, and turn any sentence into an Anki flashcard.**
 
-Gratuit et entièrement local : aucun service payant, le GPU du PC remplace les serveurs. Projet personnel, partagé tel quel pour qui veut le reproduire.
+Mimizuku runs on your own computer. Your computer does the heavy work (turning speech into text), and your phone shows a simple app to listen and read. It's free: no subscription, no cloud service.
 
-## Prérequis
+> This is a personal project shared as-is. It works well for me, but expect to spend an hour or two setting it up, and some comfort with the terminal helps.
 
-- Linux avec une carte **NVIDIA** (testé avec une RTX 5080, CUDA 12.8). Whisper large-v3 en float16 occupe environ 5 Go de VRAM, uniquement pendant une transcription.
-- **ffmpeg**, **Python 3.11** et [uv](https://docs.astral.sh/uv/).
-- **Anki** sur le PC, avec les add-ons **AnkiConnect** et *Local Audio Server for Yomichan* (prononciation des mots), et le type de note **[Lapis](https://github.com/donkuri/lapis)**.
-- Des **dictionnaires au format Yomitan** (`.zip`), à importer soi-même depuis les réglages de l'appli. Aucun n'est fourni.
-- **[Tailscale](https://tailscale.com/)** sur le PC et le téléphone pour un accès à distance en HTTPS, sans rien ouvrir sur internet.
+## What it does
 
-## Installation
+- **Podcasts**: paste a Spotify, Apple Podcasts or RSS link. New episodes appear automatically.
+- **Transcripts**: press "Transcrire" on an episode. Your graphics card writes down everything that is said, with the time of every word. A 15-minute episode takes about 30 seconds.
+- **Player**: the text scrolls with the audio and highlights each word as it is spoken. You can jump to the previous or next sentence, repeat a sentence in a loop, and change the speed.
+- **Dictionary**: tap any word to see its definition, like Yomitan. Conjugated words are recognized (見放してない → 見放す). You bring your own dictionaries.
+- **Anki**: one button creates a flashcard with the word, the sentence, **the audio of that sentence**, the word's pronunciation and the definitions.
+
+The app's interface is in French.
+
+## What you need
+
+| Thing | Why |
+|---|---|
+| A **Linux** computer with an **NVIDIA graphics card** (tested on an RTX 5080) | Speech-to-text runs on the graphics card. It uses about 5 GB of video memory, only while transcribing. |
+| **Python 3.11**, [**uv**](https://docs.astral.sh/uv/) and **ffmpeg** | To install and run the app. |
+| [**Anki**](https://apps.ankiweb.net/) on the computer, with the add-ons **AnkiConnect** and **Local Audio Server for Yomichan**, and the [**Lapis**](https://github.com/donkuri/lapis) card type | To create flashcards and add word pronunciations. |
+| **Japanese dictionaries in Yomitan format** (`.zip` files) | For definitions. None are included: you import your own from the app's settings. |
+| [**Tailscale**](https://tailscale.com/) (free) on the computer and the phone | To reach the app from your phone, at home or outside, safely. It creates a private network between your own devices, so nothing is opened to the internet. |
+
+## Install
+
+Open a terminal and run:
 
 ```bash
-git clone https://github.com/<toi>/mimizuku ~/mimizuku && cd ~/mimizuku
+git clone https://github.com/equipedenuit/mimizuku ~/mimizuku
+cd ~/mimizuku
 uv venv --python 3.11 .venv
 uv pip install --python .venv torch --index-url https://download.pytorch.org/whl/cu128
 uv pip install --python .venv -r requirements.txt
-./run-server.sh            # http://127.0.0.1:8780
 ```
 
-Le modèle Whisper est téléchargé à la première transcription. Comme `run-worker.sh` fonctionne hors ligne (`HF_HUB_OFFLINE=1`), lancer une première fois `HF_HUB_OFFLINE=0 ./run-worker.sh` pour le récupérer.
+Download the speech-to-text model once (about 3 GB):
 
-**Démarrage automatique** : voir `deploy/mimizuku.service`.
+```bash
+.venv/bin/python -c "import stable_whisper; stable_whisper.load_faster_whisper('large-v3')"
+```
 
-**Accès depuis le téléphone** : `tailscale serve --bg 8780`, puis ouvrir `https://<nom-du-pc>.<ton-tailnet>.ts.net/`. La première fois, Tailscale demande d'activer HTTPS sur le tailnet. Sur iPhone, l'appli s'installe depuis Safari (**Partager → Sur l'écran d'accueil**).
+Start the app:
 
-## Utilisation
+```bash
+./run-server.sh
+```
 
-- **Ajouter un podcast** : coller un lien Spotify, Apple Podcasts ou RSS. Spotify n'expose pas de RSS : l'appli retrouve le flux public du podcast.
-- **Transcrire** : bouton par épisode. Un épisode de 15 min prend environ 30 s.
-- **Lecteur** : surlignage mot à mot, phrase précédente ou suivante, répétition d'une phrase en boucle, vitesse, position mémorisée, commandes sur l'écran verrouillé.
-- **Dictionnaire** : toucher un mot. Les formes conjuguées sont reconnues grâce à Sudachi. On ferme le panneau en le glissant vers le bas.
-- **Réglages des dictionnaires** (repris de Hoshi Reader) : ordre, activation, suppression, import d'un `.zip` Yomitan depuis l'iPhone.
-- **+ Anki** : crée une note dans le deck « Podcasts ».
+Open http://127.0.0.1:8780 in a browser on the computer: you should see the app.
 
-## Architecture
+## Use it on your phone
 
-| Élément | Rôle |
+1. Install Tailscale on the computer and on the phone, and sign in with the same account on both.
+2. On the computer, run `tailscale serve --bg 8780`. The first time, Tailscale gives you a link to turn on HTTPS for your account: open it and accept.
+3. Run `tailscale serve status` to see your app's address, something like `https://my-pc.tail1234.ts.net/`.
+4. Open that address on the phone. On an iPhone, use **Safari**, then **Share → Add to Home Screen** to get an app icon.
+
+## Start it automatically
+
+So you don't have to run `./run-server.sh` by hand each time, there is a ready-made service file in `deploy/mimizuku.service`. Open it to see the three commands to install it. Your phone will then find the app as soon as the computer is on.
+
+## Good to know
+
+- **Your graphics card is freed automatically.** Transcription runs as a separate program that stops 3 minutes after the last job, so the card is free for games or anything else.
+- **Anki must be open on the computer** to add cards. If it's closed, cards wait and are sent as soon as Anki opens. Sync Anki to see them on your phone.
+- **Cards go to the "Podcasts" deck** with the Lapis card type. Both names are set at the top of `app/anki.py`.
+- **Everything stays on your computer**: episodes, transcripts and dictionaries are stored in the `data/` folder.
+
+## How it's built (for the curious)
+
+| Part | What it does |
 |---|---|
-| `app/server.py` | Serveur FastAPI léger (sans GPU) sur `127.0.0.1:8780`. API, fichiers statiques, rafraîchissement des flux toutes les 6 h |
-| `app/worker.py` | Transcription Whisper **large-v3** sur le GPU (faster-whisper). Lancé à la demande par le serveur, il **s'arrête seul après 3 min sans travail** pour libérer le GPU (variable `WORKER_IDLE_EXIT_S`) |
-| `app/feeds.py` | Lecture des flux RSS et résolution des liens Spotify et Apple |
-| `app/dictionary.py` | Dictionnaires Yomitan importés dans `data/dictionaries.db`, et recherche avec désinflexion par Sudachi |
-| `app/anki.py` | Notes Lapis via AnkiConnect, avec une file d'attente si Anki est fermé (nouvel essai toutes les 60 s) |
-| `web/` | Appli web (HTML/CSS/JS sans framework). Le rendu des définitions réutilise le moteur et le CSS de Hachidori (`web/vendor`, `glossary.css`) |
-| `data/` | Bases SQLite, audio des épisodes, transcriptions, zips de dictionnaires, `worker.log` |
+| `app/server.py` | A small web server (FastAPI) on `127.0.0.1:8780`. It serves the app, checks for new episodes every 6 hours, and starts the transcription worker when needed. |
+| `app/worker.py` | Transcribes episodes with Whisper **large-v3** (faster-whisper + stable-ts) on the graphics card, then exits when idle. |
+| `app/feeds.py` | Reads podcast feeds and finds the public feed behind Spotify and Apple links. |
+| `app/dictionary.py` | Imports Yomitan dictionaries into a local database and looks words up, using Sudachi to find the dictionary form of conjugated words. |
+| `app/anki.py` | Creates the cards through AnkiConnect, cuts the sentence audio with ffmpeg, and keeps a waiting list while Anki is closed. |
+| `web/` | The phone app itself: plain HTML, CSS and JavaScript, no framework. |
 
-## Lancement et services
+## Credits and license
 
-- **Démarrage automatique** : service utilisateur systemd (modèle dans `deploy/mimizuku.service`). Avec le *linger* (`loginctl enable-linger`), il démarre avec le PC, même sans session ouverte.
-  ```
-  systemctl --user status mimizuku
-  systemctl --user restart mimizuku      # après une modification du code Python
-  journalctl --user -u mimizuku
-  ```
-- Lancement manuel possible avec `./run-server.sh`. `./run-worker.sh` est appelé par le serveur et met les bibliothèques cuBLAS/cuDNN de pip dans `LD_LIBRARY_PATH`.
-- **Tailscale** : `tailscale serve --bg 8780` publie le serveur en HTTPS sur le tailnet uniquement (pas de Funnel). La configuration persiste après un redémarrage. Si le nom du tailnet change, lancer `tailscale serve reset`, puis `tailscale serve --bg 8780`.
-
-## Anki
-
-- Type de note **Lapis**, deck **Podcasts**, étiquette `Podcasts`.
-- Champs remplis : `Expression`, `ExpressionReading`, `ExpressionFurigana`, `ExpressionAudio` (prononciation du mot), `Sentence` (mot en gras), `SentenceAudio` (extrait de la phrase découpé par ffmpeg), `Glossary` (définitions de tous les dictionnaires actifs), `IsWordAndSentenceCard = Y`, `MiscInfo` (podcast, épisode et horodatage).
-- **Prononciation du mot** : fournie par l'add-on Anki *Local Audio Server for Yomichan* (`127.0.0.1:5050`), qui doit être **activé**. Les sources Opus sont converties en MP3 pour AnkiMobile.
-- Anki doit être ouvert sur le PC pour l'envoi. Ensuite, synchroniser pour retrouver les cartes sur l'iPhone.
-
-## Particularités iOS (à garder en tête)
-
-- **Bande floue en haut sous iOS 26** : Safari floute la zone sous l'heure. Pour qu'elle ne touche pas le titre, la barre du haut est poussée sous cette zone (`padding-top: max(10px, safe-top + 26px)` dans `style.css`).
-- Le document ne défile jamais : c'est `#view` qui défile. Sinon, DuckDuckGo réduit sa barre d'outils et la page glisse sous la barre d'état.
-- **Cache** : les CSS et JS sont référencés avec `?v=N` dans `index.html`. Il faut **incrémenter N** à chaque modification, sinon l'iPhone garde l'ancienne version.
-- Le nom, l'icône et le style de barre d'état ne sont relus par iOS qu'à l'ajout sur l'écran d'accueil : il faut supprimer l'icône puis la rajouter.
-
-## Licence
-
-GPL-3.0 (voir `LICENSE`). L'affichage des définitions reprend le moteur de rendu de Hachidori, lui-même issu de GameSentenceMiner, Hoshi Reader et Yomitan (GPL-3.0-or-later ; détails dans `web/vendor/ATTRIBUTION.md`).
-
-## Icône
-
-Hibou **OpenMoji** (U+1F989), recoloré en brun sur fond abricot, sous licence CC BY-SA 4.0 (voir `web/icons/CREDITS.txt`). 
+- License: **GPL-3.0** (see `LICENSE`).
+- The way definitions are displayed reuses the renderer from **Hachidori**, which itself comes from GameSentenceMiner, Hoshi Reader and Yomitan (details in `web/vendor/ATTRIBUTION.md`). The dictionary settings are inspired by Hoshi Reader.
+- App icon: the owl from **[OpenMoji](https://openmoji.org/library/emoji-1F989/)** (CC BY-SA 4.0), recolored. See `web/icons/CREDITS.txt`.
