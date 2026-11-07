@@ -166,10 +166,10 @@ async function libraryPage() {
   const isVideo = (p) => (p.feed_url || "").startsWith("youtube:");
   const channel = (p) => (isVideo(p) && p.feed_url !== "youtube:videos" ? p.author : "") || "";
   const SORTS = {
-    added: ["Recently added", (a, b) => b.id - a.id],
+    added: ["Recent", (a, b) => b.id - a.id],
     name: ["Name", (a, b) => (a.title || "").localeCompare(b.title || "", "ja")],
     channel: ["Channel", (a, b) => channel(a).localeCompare(channel(b), "ja") || (a.title || "").localeCompare(b.title || "", "ja")],
-    progress: ["Most transcribed", (a, b) => (b.transcribed || 0) - (a.transcribed || 0) || b.id - a.id],
+    progress: ["Progress", (a, b) => (b.transcribed || 0) - (a.transcribed || 0) || b.id - a.id],
   };
   const counts = { podcasts: podcasts.filter((p) => !isVideo(p)).length, videos: podcasts.filter(isVideo).length };
   let tab = store.get("libTab", counts.podcasts || !counts.videos ? "podcasts" : "videos");
@@ -195,7 +195,7 @@ async function libraryPage() {
   const sortSelect = h("select", { class: "field sort-select", "aria-label": "Sort" },
     ...Object.entries(SORTS).map(([id, [label]]) => h("option", { value: id, selected: id === sort }, label)));
   sortSelect.addEventListener("change", () => { sort = sortSelect.value; store.set("libSort", sort); renderGrid(); });
-  const bar = h("div", { class: "lib-bar" }, h("div", { class: "seg" }, tabBtn("podcasts", "Podcasts"), tabBtn("videos", "Videos")), sortSelect);
+  const bar = h("div", { class: "lib-bar" }, h("div", { class: "lib-tabs" }, tabBtn("podcasts", "Podcasts"), tabBtn("videos", "Videos")), sortSelect);
   renderGrid();
 
   view.append(
