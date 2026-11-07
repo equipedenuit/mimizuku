@@ -1,0 +1,258 @@
+"""HTTP server for the iPhone web app. Light: the GPU is only used by the worker it spawns."""
+import fcntl
+import json
+import logging
+import mimetypes
+import shutil
+import sqlite3
+import subprocess
+import threading
+import time
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
+
+from . import anki, db, dictionary, feeds
+from .db import AUDIO_DIR, DATA, DICT_DB_PATH, DICT_ZIP_DIR, ROOT, TRANSCRIPT_DIR, connect
+
+log = logging.getLogger("server")
+WEB = ROOT / "web"
+FEED_REFRESH_S = 6 * 3600
+
+app = FastAPI(title="Podcast Reader")
+app.mount("/static", StaticFiles(directory=WEB), name="static")
+
+
+@app.on_event("startup")
+def startup():
+    db.init()
+    anki.start_retry_thread()
+
+    def refresher():
+        while True:
+            feeds.refresh_all(log.warning)
+            time.sleep(FEED_REFRESH_S)
+    threading.Thread(target=refresher, daemon=True, name="feeds").start()
+
+
+@app.get("/")
+def index():
+    return FileResponse(WEB / "index.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/manifest.webmanifest")
+def manifest():
+    return FileResponse(WEB / "manifest.webmanifest", media_type="application/manifest+json")
+
+
+# ---------- worker ----------
+
+def worker_running():
+    with open(DATA / "worker.lock", "a") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+        fcntl.flock(f, fcntl.LOCK_UN)
+        return False
+
+
+def ensure_worker():
+    if not worker_running():
+        subprocess.Popen([str(ROOT / "run-worker.sh")], start_new_session=True,
+                         stdout=open(DATA / "worker.log", "a"), stderr=subprocess.STDOUT)
+
+
+@app.get("/api/status")
+def status():
+    return {"worker": worker_running(), "anki_pending": anki.pending_count()}
+
+
+# ---------- podcasts & episodes ----------
+
+@app.get("/api/podcasts")
+def podcasts():
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT p.*, COUNT(e.id) AS episodes, SUM(e.status='done') AS transcribed, MAX(e.pub_date) AS latest "
+            "FROM podcasts p LEFT JOIN episodes e ON e.podcast_id = p.id GROUP BY p.id ORDER BY latest DESC")
+        return [dict(r) for r in rows]
+
+
+@app.post("/api/podcasts")
+async def add_podcast(request: Request):
+    link = (await request.json()).get("link", "")
+    try:
+        pid = feeds.refresh(feeds.resolve_feed_url(link))
+    except Exception as e:
+        raise HTTPException(400, str(e))
+    return {"id": pid}
+
+
+@app.post("/api/podcasts/{pid}/refresh")
+def refresh_podcast(pid: int):
+    with connect() as conn:
+        row = conn.execute("SELECT feed_url FROM podcasts WHERE id=?", (pid,)).fetchone()
+    if not row:
+        raise HTTPException(404)
+    feeds.refresh(row["feed_url"])
+    return {"ok": True}
+
+
+@app.delete("/api/podcasts/{pid}")
+def delete_podcast(pid: int):
+    with connect() as conn:
+        ids = [r["id"] for r in conn.execute("SELECT id FROM episodes WHERE podcast_id=?", (pid,))]
+        conn.execute("DELETE FROM podcasts WHERE id=?", (pid,))
+    for eid in ids:
+        for f in [*AUDIO_DIR.glob(f"{eid}.*"), TRANSCRIPT_DIR / f"{eid}.json"]:
+            f.unlink(missing_ok=True)
+    return {"ok": True}
+
+
+EPISODE_COLS = "id, podcast_id, title, image, pub_date, duration, status, progress, error"
+
+
+@app.get("/api/podcasts/{pid}/episodes")
+def episodes(pid: int, offset: int = 0, limit: int = 50):
+    with connect() as conn:
+        p = conn.execute("SELECT * FROM podcasts WHERE id=?", (pid,)).fetchone()
+        if not p:
+            raise HTTPException(404)
+        rows = conn.execute(f"SELECT {EPISODE_COLS} FROM episodes WHERE podcast_id=? "
+                            "ORDER BY pub_date DESC LIMIT ? OFFSET ?", (pid, limit, offset))
+        return {"podcast": dict(p), "episodes": [dict(r) for r in rows]}
+
+
+@app.get("/api/episodes/{eid}")
+def episode(eid: str):
+    with connect() as conn:
+        e = conn.execute(f"SELECT {EPISODE_COLS}, description, audio_url FROM episodes WHERE id=?", (eid,)).fetchone()
+        if not e:
+            raise HTTPException(404)
+        p = conn.execute("SELECT id, title, image FROM podcasts WHERE id=?", (e["podcast_id"],)).fetchone()
+    e = dict(e)
+    e["podcast"] = dict(p)
+    e["local_audio"] = next(AUDIO_DIR.glob(f"{eid}.*"), None) is not None
+    return e
+
+
+@app.get("/api/episodes/{eid}/transcript")
+def transcript(eid: str):
+    path = TRANSCRIPT_DIR / f"{eid}.json"
+    if not path.exists():
+        raise HTTPException(404, "pas encore transcrit")
+    return FileResponse(path, media_type="application/json")
+
+
+@app.post("/api/episodes/{eid}/transcribe")
+def transcribe(eid: str):
+    with connect() as conn:
+        cur = conn.execute("UPDATE episodes SET status='queued', progress=0, error=NULL, "
+                           "queued_at=strftime('%s','now') WHERE id=? AND status IN ('new','error')", (eid,))
+        if not cur.rowcount and not conn.execute("SELECT 1 FROM episodes WHERE id=?", (eid,)).fetchone():
+            raise HTTPException(404)
+    ensure_worker()
+    return {"ok": True}
+
+
+@app.get("/api/episodes/{eid}/audio")
+def audio(eid: str):
+    path = next((p for p in AUDIO_DIR.glob(f"{eid}.*") if not p.name.endswith(".part")), None)
+    if path is None:
+        with connect() as conn:
+            e = conn.execute("SELECT audio_url FROM episodes WHERE id=?", (eid,)).fetchone()
+        if not e:
+            raise HTTPException(404)
+        return RedirectResponse(e["audio_url"])  # not downloaded yet: stream from the podcast host
+    # FileResponse answers Range requests, which iOS Safari needs to play and seek audio.
+    return FileResponse(path, media_type=mimetypes.guess_type(path.name)[0] or "audio/mp4")
+
+
+# ---------- dictionary ----------
+
+@app.get("/api/lookup")
+def lookup(q: str):
+    length, entries = dictionary.lookup(q)
+    return {"length": length, "entries": entries}
+
+
+@app.get("/api/dictionaries")
+def dictionaries():
+    return dictionary.dictionaries(include_disabled=True)
+
+
+@app.put("/api/dictionaries")
+async def update_dictionaries(request: Request):
+    """Body: [{"id": 1, "enabled": true}, ...] in display order."""
+    order = await request.json()
+    conn = sqlite3.connect(DICT_DB_PATH, timeout=30)
+    with conn:
+        for i, d in enumerate(order):
+            conn.execute("UPDATE dictionaries SET priority=?, enabled=? WHERE id=?",
+                         (i, 1 if d.get("enabled", True) else 0, int(d["id"])))
+    conn.close()
+    return dictionary.dictionaries(include_disabled=True)
+
+
+_import_state = {"running": False, "message": ""}
+
+
+@app.post("/api/dictionaries/import")
+async def import_dictionary(file: UploadFile):
+    if _import_state["running"]:
+        raise HTTPException(409, "un import est déjà en cours")
+    name = Path(file.filename or "dictionary.zip").name
+    if not name.lower().endswith(".zip"):
+        raise HTTPException(400, "il faut un fichier .zip de dictionnaire Yomitan")
+    dest = DICT_ZIP_DIR / name
+    with open(dest, "wb") as f:
+        shutil.copyfileobj(file.file, f)
+
+    def run():
+        _import_state.update(running=True, message=f"Import de {name}…")
+        try:
+            title, count = dictionary.import_one(dest)
+            _import_state["message"] = f"{title} : {count} entrées importées"
+        except Exception as e:
+            dest.unlink(missing_ok=True)
+            _import_state["message"] = f"Échec de l'import : {e}"
+        finally:
+            _import_state["running"] = False
+    threading.Thread(target=run, daemon=True).start()
+    return {"ok": True}
+
+
+@app.get("/api/dictionaries/import")
+def import_status():
+    return _import_state
+
+
+@app.delete("/api/dictionaries/{dict_id}")
+def delete_dictionary(dict_id: int):
+    dictionary.delete(dict_id)
+    return dictionary.dictionaries(include_disabled=True)
+
+
+@app.get("/api/dict/{dict_id}/file")
+def dict_file(dict_id: int, path: str):
+    data = dictionary.dictionary_file(dict_id, path)
+    if data is None:
+        raise HTTPException(404)
+    return Response(data, media_type=mimetypes.guess_type(path)[0] or "application/octet-stream",
+                    headers={"Cache-Control": "max-age=604800"})
+
+
+# ---------- Anki ----------
+
+@app.post("/api/anki")
+async def add_card(request: Request):
+    card = await request.json()
+    required = ("episode_id", "start", "end", "expression", "reading", "sentence_html", "glossary_html")
+    if any(k not in card for k in required):
+        raise HTTPException(400, "carte incomplète")
+    status_, detail = anki.enqueue(card)
+    code = 200 if status_ in ("added", "pending") else 502
+    return JSONResponse({"status": status_, "detail": detail}, status_code=code)

@@ -1,0 +1,17 @@
+# systemd user unit. Copy to ~/.config/systemd/user/ and adjust the path below, then:
+#   systemctl --user daemon-reload && systemctl --user enable --now mimizuku
+#   loginctl enable-linger "$USER"   # optional: start at boot without logging in
+[Unit]
+Description=Mimizuku podcast reader (127.0.0.1:8780)
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=%h/mimizuku/run-server.sh
+Environment=PYTHONUNBUFFERED=1
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+
+[Install]
+WantedBy=default.target

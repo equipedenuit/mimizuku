@@ -1,0 +1,142 @@
+"""Transcription worker: a separate process started on demand by the server.
+
+Downloads queued episodes, transcribes them on the GPU (same settings as ASB-Auto-Subgen, chosen
+from a benchmark against human subtitles), then exits after IDLE_EXIT_S without work so the whole
+CUDA context, not just the model, is given back to the GPU.
+"""
+import fcntl
+import json
+import logging
+import os
+import sys
+import time
+import urllib.parse
+import urllib.request
+
+from .db import AUDIO_DIR, DATA, TRANSCRIPT_DIR, connect
+
+MODEL = "large-v3"
+IDLE_EXIT_S = int(os.environ.get("WORKER_IDLE_EXIT_S", 180))
+POLL_S = 3
+
+log = logging.getLogger("worker")
+
+
+def set_status(eid, status, progress=None, error=None):
+    with connect() as conn:
+        conn.execute(
+            "UPDATE episodes SET status=?, progress=COALESCE(?, progress), error=?, "
+            "transcribed_at=CASE WHEN ?='done' THEN strftime('%s','now') ELSE transcribed_at END WHERE id=?",
+            (status, progress, error, status, eid))
+
+
+def next_job():
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM episodes WHERE status='queued' ORDER BY queued_at LIMIT 1").fetchone()
+        return dict(row) if row else None
+
+
+def download(ep):
+    url = ep["audio_url"]
+    ext = os.path.splitext(urllib.parse.urlparse(url).path)[1].lower()
+    if ext not in (".mp3", ".m4a", ".aac", ".ogg", ".opus", ".wav"):
+        ext = ".m4a"
+    dest = AUDIO_DIR / f"{ep['id']}{ext}"
+    if dest.exists() and dest.stat().st_size > 0:
+        return dest
+    tmp = dest.with_suffix(dest.suffix + ".part")
+    req = urllib.request.Request(url, headers={"User-Agent": "podcast-reader/1.0"})
+    with urllib.request.urlopen(req, timeout=60) as r, open(tmp, "wb") as f:
+        total = int(r.headers.get("Content-Length") or 0)
+        done = 0
+        while chunk := r.read(1 << 20):
+            f.write(chunk)
+            done += len(chunk)
+            if total:
+                set_status(ep["id"], "downloading", progress=done / total)
+    tmp.replace(dest)
+    return dest
+
+
+class Transcriber:
+    def __init__(self):
+        self.model = None
+
+    def load(self):
+        if self.model is None:
+            import stable_whisper
+            log.info("loading %s on cuda (float16)", MODEL)
+            self.model = stable_whisper.load_faster_whisper(MODEL, device="cuda", compute_type="float16")
+        return self.model
+
+    def transcribe(self, ep, audio_path):
+        model = self.load()
+        last = [0.0]
+
+        def progress(seek, total):
+            # stable-ts reports seconds processed; throttle DB writes.
+            if total and time.monotonic() - last[0] > 1:
+                last[0] = time.monotonic()
+                set_status(ep["id"], "transcribing", progress=min(seek / total, 0.99))
+
+        result = model.transcribe(
+            str(audio_path), language="ja",
+            condition_on_previous_text=False,  # avoids empty windows after the first one
+            word_timestamps=True, vad=True, verbose=None, progress_callback=progress,
+            # default temperature fallback kept: re-decodes looping windows
+        )
+        segments = []
+        for s in result.segments:
+            text = s.text.strip()
+            if not text:
+                continue
+            segments.append({
+                "start": round(s.start, 3), "end": round(s.end, 3), "text": text,
+                "words": [{"start": round(w.start, 3), "end": round(w.end, 3), "word": w.word}
+                          for w in (s.words or [])],
+            })
+        out = TRANSCRIPT_DIR / f"{ep['id']}.json"
+        tmp = out.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"model": MODEL, "segments": segments}, ensure_ascii=False))
+        tmp.replace(out)
+        return len(segments)
+
+
+def main():
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s worker %(levelname)s %(message)s")
+    lock = open(DATA / "worker.lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        log.info("another worker is running")
+        return
+    # A job left mid-way by a killed worker goes back to the queue.
+    with connect() as conn:
+        conn.execute("UPDATE episodes SET status='queued' WHERE status IN ('downloading','transcribing')")
+
+    tr = Transcriber()
+    idle_since = time.monotonic()
+    while True:
+        ep = next_job()
+        if ep is None:
+            if time.monotonic() - idle_since > IDLE_EXIT_S:
+                log.info("idle for %ss: exiting to free the GPU", IDLE_EXIT_S)
+                return
+            time.sleep(POLL_S)
+            continue
+        try:
+            set_status(ep["id"], "downloading", progress=0)
+            audio = download(ep)
+            set_status(ep["id"], "transcribing", progress=0)
+            t = time.monotonic()
+            n = tr.transcribe(ep, audio)
+            set_status(ep["id"], "done", progress=1)
+            log.info("%s: %d segments in %.0fs", ep["title"], n, time.monotonic() - t)
+        except Exception as e:
+            log.exception("job failed: %s", ep["title"])
+            set_status(ep["id"], "error", error=f"{type(e).__name__}: {e}")
+        idle_since = time.monotonic()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

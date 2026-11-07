@@ -1,0 +1,448 @@
+/* Definition & structured-content styles extracted from Hachidori 0.4.0 render/reader.css
+   (GPL-3.0, see vendor/LICENSE-GPL-3.0 and vendor/ATTRIBUTION.md). Variables mapped to this app's theme. */
+.dict-root {
+  --text-color: var(--fg);
+  --text-color-light1: var(--fg-2);
+  --text-color-light2: var(--fg-3);
+  --text-color-light3: var(--fg-3);
+  --background-color: var(--sheet);
+  --background-color-dark1: var(--surface-2);
+  --accent-color: var(--accent);
+  --accent-color-dark: var(--accent);
+  --link-color: var(--accent);
+  --hoshidicts-palette-base-100: var(--sheet);
+  --hoshidicts-palette-base-content: var(--fg);
+  --gloss-image-background-color: var(--surface-2);
+  --line-height: 1.55;
+  --list-padding1: 1.4em;
+  --list-padding2: var(--list-padding1);
+  --compact-list-separator: " | ";
+  --hd-compact-list-separator-color: var(--fg-3);
+  --font-size-no-units: 16;
+  --hd-font-gloss: 16px;
+  --hd-line-gloss: 1.55;
+}
+.definition-list {
+  margin: 0;
+  padding: 0 0 0 var(--list-padding1);
+  list-style-type: decimal;
+}
+
+.definition-list[data-count="0"],
+.definition-list[data-count="1"] {
+  padding-left: 0;
+  list-style-type: none;
+}
+
+.gloss-list {
+  margin: 0;
+  padding: 0 0 0 var(--list-padding2);
+  list-style-type: circle;
+}
+
+.gloss-list[data-count="0"],
+.gloss-list[data-count="1"] {
+  padding-left: 0;
+  list-style-type: none;
+}
+
+.definition-item::marker,
+.gloss-item::marker {
+  color: var(--text-color-light3);
+}
+
+.gloss-content {
+  display: block;
+  white-space: pre-line;
+}
+
+.gloss-separator {
+  display: none;
+}
+
+.definition-item {
+  display: list-item;
+  position: relative;
+}
+
+.gsm-hoshidicts-definitions[data-definition-blur-state="pending"]
+  .gsm-hoshidicts-glossary-content,
+.gsm-hoshidicts-definitions[data-definition-blur-state="blurred"]
+  .gsm-hoshidicts-glossary-content {
+  filter: blur(5px);
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gsm-hoshidicts-glossary-content,
+  .gsm-hoshidicts-compact-definition-summary {
+    transition: none;
+  }
+}
+
+.gsm-hoshidicts-glossary-content {
+  overflow-wrap: anywhere;
+  font-size: var(--hd-font-gloss);
+  line-height: var(--hd-line-gloss);
+  transition: filter 120ms ease-out;
+}
+
+/* display.css `ol, ul`: its --list-padding is never defined, so both margins are 0. */
+:where(.gsm-hoshidicts-glossary-content) :is(ol, ul) {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+:where(.gsm-hoshidicts-glossary-content) a {
+  color: var(--link-color);
+  text-decoration: underline;
+  cursor: pointer;
+  text-underline-offset: calc(4em / var(--font-size-no-units));
+  text-decoration-thickness: calc(1em / var(--font-size-no-units));
+}
+
+:where(.gsm-hoshidicts-glossary-content) a:has(rt) {
+  text-decoration: none;
+  border-bottom: solid calc(1em / var(--font-size-no-units)) var(--link-color);
+}
+
+.gloss-link-text {
+  vertical-align: baseline;
+}
+
+/* icons.css draws the Fluent glyph (#206) in the link colour; this is
+ * Yomitan's box for it. */
+.gsm-hoshidicts-glossary-content .gloss-link-external-icon {
+  display: inline-block;
+  vertical-align: middle;
+  width: calc(16em / var(--font-size-no-units));
+  height: calc(16em / var(--font-size-no-units));
+  margin-left: 0.25em;
+  position: relative;
+}
+
+.gloss-sc-table-container {
+  display: block;
+  /* Hachidori: a table wider than its card scrolls inside it. */
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.gloss-sc-table {
+  table-layout: auto;
+  border-collapse: collapse;
+}
+
+.gloss-sc-thead,
+.gloss-sc-tfoot,
+.gloss-sc-th {
+  font-weight: bold;
+  background-color: var(--background-color-dark1);
+}
+
+.gloss-sc-th,
+.gloss-sc-td {
+  border-width: calc(1em / var(--font-size-no-units));
+  border-style: solid;
+  border-color: var(--text-color-light2);
+  padding: 0.25em;
+  vertical-align: top;
+}
+
+.gloss-sc-ol,
+.gloss-sc-ul {
+  padding-left: var(--list-padding2);
+}
+
+.gloss-sc-details {
+  padding-left: var(--list-padding1);
+}
+
+.gloss-sc-details > .gloss-sc-table-container {
+  /* Include the disclosure indent in the scrollport: dictionary-authored
+     negative table margins (NHK-pitch) must not clip the first column. */
+  margin-left: calc(-1 * var(--list-padding1));
+  padding-left: var(--list-padding1);
+  max-width: none;
+}
+
+.gloss-sc-summary {
+  list-style-position: outside;
+  /* Hachidori: a disclosure reads as clickable. */
+  cursor: pointer;
+}
+
+/* Design → Definitions → Compact glossaries (`glossaryLayoutMode`) puts a
+ * definition's glosses on one line, separated by a grey bar. These are
+ * Yomitan's :root[data-glossary-layout-mode^=compact] rules
+ * (yomidevs/yomitan@67db60d, GPL-3.0-or-later: ext/css/display.css
+ * L2069-L2092, ext/css/structured-content.css L240-L253) on the popup host.
+ * Hachidori's own adjustments are marked. */
+
+/* Hachidori: the tag row stays a flex row and shares a line only with plain
+ * glosses. Before structured content (Jitendex's ★ row) an inline row would
+ * only gain a taller line box. As in Yomitan, the last tag's margin spaces it
+ * from the first gloss. */
+:host([data-hoshidicts-glossary-layout="compact"]) .definition-item:not(:has(.gloss-content.structured-content)) > .definition-tag-list {
+  display: inline-flex;
+}
+
+/* Hachidori: .gsm-hoshidicts-glossary-content is a wrapper Yomitan does not
+ * have, between the tags and the list. */
+:host([data-hoshidicts-glossary-layout="compact"]) .gsm-hoshidicts-glossary-content,
+:host([data-hoshidicts-glossary-layout="compact"]) .gloss-item,
+:host([data-hoshidicts-glossary-layout="compact"]) .gloss-content,
+:host([data-hoshidicts-glossary-layout="compact"]) .gloss-sc-ul[data-sc-content="glossary"] .gloss-sc-li {
+  display: inline;
+}
+
+/* display.css shows the separator as a space at font-size 0, so copied and
+ * scanned glosses stay apart while only the bar is seen. Hachidori: without
+ * its white-space: pre-wrap, whose preserved space would hold an empty line
+ * above structured content. */
+:host([data-hoshidicts-glossary-layout="compact"]) .gloss-separator {
+  display: inline;
+  font-size: 0;
+  opacity: 0;
+}
+
+:host([data-hoshidicts-glossary-layout="compact"]) .gloss-list,
+:host([data-hoshidicts-glossary-layout="compact"]) .gloss-sc-ul[data-sc-content="glossary"] {
+  display: inline;
+  list-style: none;
+  padding-left: 0;
+}
+
+:host([data-hoshidicts-glossary-layout="compact"]) .gloss-item:not(:first-child)::before,
+:host([data-hoshidicts-glossary-layout="compact"]) .gloss-sc-ul[data-sc-content="glossary"] .gloss-sc-li:not(:first-child)::before {
+  white-space: pre-wrap;
+  /* Hachidori: empty alternative text keeps the bar out of the accessibility
+   * tree, so screen readers read only the list items. */
+  content: var(--compact-list-separator) / "";
+  display: inline;
+  color: var(--hd-compact-list-separator-color);
+}
+
+.gsm-hoshidicts-structured-image[hidden] {
+  display: none;
+}
+
+@keyframes gsm-hoshidicts-image-emerge {
+  from { opacity: 0; transform: scale(0.86); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gsm-hoshidicts-image-hover-preview img,
+  .gsm-hoshidicts-image-hover-preview[data-appearance="monochrome"]::after {
+    animation: none;
+  }
+}
+
+.gloss-image-container {
+  display: inline-block;
+  white-space: nowrap;
+  max-width: 100%;
+  max-height: 100vh;
+  position: relative;
+  vertical-align: top;
+  line-height: 0;
+  /* Yomitan: calc(1em / var(--font-size-no-units)), one CSS pixel at its 14px
+     text, and converted dictionaries write their gaiji rules against that
+     (`width: 15em` means 15px). The glossary text here is 16px, so the same
+     unit keeps dictionary CSS at the size its author saw. */
+  font-size: calc(1em / 16);
+  overflow: hidden;
+}
+
+.gloss-image-link[data-background="true"] > .gloss-image-container {
+  background-color: var(--gloss-image-background-color);
+}
+
+.gloss-image-link {
+  cursor: inherit;
+  color: var(--accent-color);
+  display: inline-block;
+  position: relative;
+  line-height: 1;
+  max-width: 100%;
+}
+
+.gloss-image-link:hover {
+  color: var(--accent-color-dark);
+  cursor: pointer;
+}
+
+.gloss-image-source {
+  display: inline-block;
+  margin-inline: 0.4em;
+  color: var(--text-color-light1);
+  font-size: 0.8em;
+  line-height: 1.4;
+}
+
+.gloss-image-container-overlay {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  font-size: calc(1em * var(--font-size-no-units));
+  line-height: var(--line-height);
+  display: table;
+  table-layout: fixed;
+  white-space: normal;
+  color: var(--text-color-light3);
+}
+
+.gloss-image-background {
+  --image: none;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background-color: var(--text-color);
+  mask: var(--image) center / contain no-repeat;
+  forced-color-adjust: none;
+  display: none;
+}
+
+@media (forced-colors: active) {
+  .gsm-hoshidicts-image-hover-preview[data-appearance="monochrome"]::after,
+  .gloss-image-background {
+    background: CanvasText;
+  }
+}
+
+.gloss-image {
+  display: inline-block;
+  vertical-align: top;
+  object-fit: contain;
+  border: none;
+  outline: none;
+}
+
+.gloss-image-link[data-has-aspect-ratio="true"] .gloss-image {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.gloss-image-link[data-image-rendering="pixelated"] .gloss-image,
+.gloss-image-link[data-image-rendering="pixelated"] .gloss-image-background,
+.gloss-image-link[data-image-rendering="crisp-edges"] .gloss-image,
+.gloss-image-link[data-image-rendering="crisp-edges"] .gloss-image-background {
+  image-rendering: pixelated;
+}
+
+.gloss-image-link[data-has-aspect-ratio="true"] .gloss-image-sizer {
+  display: inline-block;
+  width: 0;
+  vertical-align: top;
+  font-size: 0;
+}
+
+.gloss-image-link-text {
+  display: none;
+  line-height: var(--line-height);
+}
+
+.gloss-image-link-text::before {
+  content: "[";
+}
+
+.gloss-image-link-text::after {
+  content: "]";
+}
+
+.gloss-image-description {
+  display: block;
+  white-space: pre-line;
+}
+
+/* Hachidori (#322): a monochrome image is drawn in the text colour. The
+   background layer paints var(--text-color) through the image's alpha once the
+   media reply has set its --image. The <img> stays laid out but unpainted, as
+   it remains the load and error target, the keyboard focus anchor and the
+   preview's source. */
+.gloss-image-link[data-appearance="monochrome"] .gloss-image {
+  visibility: hidden;
+}
+
+.gloss-image-link[data-appearance="monochrome"][data-image-load-state="loaded"] .gloss-image-background {
+  display: block;
+}
+
+.gloss-image-link[data-size-units="em"] .gloss-image-container {
+  font-size: 1em;
+}
+
+.gloss-image-link[data-vertical-align="baseline"] { vertical-align: baseline; }
+
+.gloss-image-link[data-vertical-align="sub"] { vertical-align: sub; }
+
+.gloss-image-link[data-vertical-align="super"] { vertical-align: super; }
+
+.gloss-image-link[data-vertical-align="text-top"] { vertical-align: top; }
+
+.gloss-image-link[data-vertical-align="text-bottom"] { vertical-align: bottom; }
+
+.gloss-image-link[data-vertical-align="middle"] { vertical-align: middle; }
+
+.gloss-image-link[data-vertical-align="top"] { vertical-align: top; }
+
+.gloss-image-link[data-vertical-align="bottom"] { vertical-align: bottom; }
+
+.gloss-image-link[data-collapsed="true"] {
+  vertical-align: baseline;
+}
+
+.gloss-image-link[data-collapsed="true"] .gloss-image-container {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: 100%;
+  z-index: 1;
+}
+
+.gloss-image-link[data-collapsed="true"]:hover .gloss-image-container,
+.gloss-image-link[data-collapsed="true"]:focus .gloss-image-container {
+  display: block;
+}
+
+.gloss-image-link[data-collapsed="true"] .gloss-image-link-text,
+.gloss-image-link[data-image-load-state="load-error"] .gloss-image-link-text {
+  display: inline;
+}
+
+.gloss-image-link[data-collapsed="true"] ~ .gloss-image-description {
+  display: inline;
+}
+
+/* Hachidori: a failed image shows its label, not an empty box. */
+.gloss-image-link[data-image-load-state="load-error"] .gloss-image-container {
+  display: none;
+}
+
+.gsm-hoshidicts-show-more {
+  display: block;
+  width: 100%;
+  margin-top: var(--hd-space-3);
+  padding: var(--hd-space-2) var(--hd-space-4);
+  border: 1px solid var(--hoshidicts-border);
+  border-radius: 5px;
+  background: var(--hoshidicts-card-background);
+  color: var(--text-color);
+  font: inherit;
+  cursor: pointer;
+}
+
+.gsm-hoshidicts-show-more:hover,
+.gsm-hoshidicts-show-more:focus-visible {
+  border-color: var(--accent-color);
+  background: var(--hoshidicts-accent-soft);
+}

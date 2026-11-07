@@ -1,0 +1,7 @@
+# Runtime data: podcast audio, transcripts, databases and imported dictionaries (copyrighted).
+data/
+.venv/
+__pycache__/
+*.pyc
+# Icon explorations (third-party artwork under mixed licenses).
+web/icons/proposals/

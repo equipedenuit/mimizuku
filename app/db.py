@@ -1,0 +1,54 @@
+"""SQLite storage shared by the server and the transcription worker."""
+import sqlite3
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA = ROOT / "data"
+DB_PATH = DATA / "podcasts.db"
+DICT_DB_PATH = DATA / "dictionaries.db"
+AUDIO_DIR = DATA / "audio"
+TRANSCRIPT_DIR = DATA / "transcripts"
+DICT_ZIP_DIR = DATA / "dict-zips"
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS podcasts (
+    id INTEGER PRIMARY KEY,
+    feed_url TEXT UNIQUE NOT NULL,
+    title TEXT, author TEXT, image TEXT, description TEXT,
+    refreshed_at REAL
+);
+CREATE TABLE IF NOT EXISTS episodes (
+    id TEXT PRIMARY KEY,               -- sha1(podcast feed + guid)
+    podcast_id INTEGER NOT NULL REFERENCES podcasts(id) ON DELETE CASCADE,
+    guid TEXT, title TEXT, description TEXT, image TEXT,
+    pub_date REAL, duration REAL, audio_url TEXT,
+    status TEXT NOT NULL DEFAULT 'new', -- new | queued | downloading | transcribing | done | error
+    progress REAL NOT NULL DEFAULT 0,
+    error TEXT,
+    queued_at REAL, transcribed_at REAL
+);
+CREATE INDEX IF NOT EXISTS episodes_podcast ON episodes(podcast_id, pub_date DESC);
+CREATE TABLE IF NOT EXISTS anki_queue (
+    id INTEGER PRIMARY KEY,
+    created_at REAL NOT NULL,
+    payload TEXT NOT NULL,             -- JSON of the card request
+    status TEXT NOT NULL DEFAULT 'pending', -- pending | added | error
+    error TEXT, note_id INTEGER
+);
+"""
+
+
+def connect(path=DB_PATH):
+    DATA.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path, timeout=30, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA foreign_keys=ON")
+    return conn
+
+
+def init():
+    for d in (AUDIO_DIR, TRANSCRIPT_DIR, DICT_ZIP_DIR):
+        d.mkdir(parents=True, exist_ok=True)
+    with connect() as conn:
+        conn.executescript(SCHEMA)

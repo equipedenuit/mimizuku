@@ -1,0 +1,10 @@
+# Install torch first from the CUDA index (see README), then: uv pip install -r requirements.txt
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9
+faster-whisper>=1.1
+stable-ts>=2.19
+sudachipy>=0.6
+sudachidict-core
+nvidia-cublas-cu12
+nvidia-cudnn-cu12
