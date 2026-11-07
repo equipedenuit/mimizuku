@@ -7,7 +7,7 @@ Mimizuku runs on your own computer: your graphics card turns the audio into text
 ## Features
 
 - **Podcasts**: add a show with a Spotify, Apple Podcasts or RSS link. New episodes appear automatically.
-- **YouTube videos**: paste a video link. The video is downloaded in up to 1080p, transcribed automatically, and plays above its transcript.
+- **YouTube**: paste a video link to add it to your YouTube list, or a playlist link (`youtube.com/playlist?list=…`) to add the whole playlist as its own list. Nothing is downloaded until you press **Transcribe**: the video is then downloaded in up to 1080p, transcribed, and plays above its transcript. Refresh a playlist to get its new videos.
 - **Transcripts**: one button transcribes an episode. Choose the engine in **Settings → Transcription**:
   - **Whisper large-v3** on your graphics card: free and private. A 15-minute episode takes about 30 seconds.
   - **MAI-Transcribe-2** online (Microsoft, through [OpenRouter](https://openrouter.ai)): more accurate on hard speech, a few seconds per episode, about $0.10 per hour of audio. It needs an OpenRouter API key, and the audio is sent to Microsoft.
@@ -65,7 +65,7 @@ cd ~/mimizuku
 ./run-server.sh
 ```
 
-Open **http://127.0.0.1:8780** in a browser on your computer. Add a podcast or a YouTube video with the **+** button. Videos are transcribed automatically; for podcasts, press **Transcribe** on an episode. Stop the app with **Ctrl+C**. Step 8 makes it start automatically.
+Open **http://127.0.0.1:8780** in a browser on your computer. Add a podcast, a YouTube video or a YouTube playlist with the **+** button, then press **Transcribe** on an episode or video. Stop the app with **Ctrl+C**. Step 8 makes it start automatically.
 
 ### 5. Add dictionaries
 

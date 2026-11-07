@@ -74,6 +74,8 @@ def _date(value):
 
 def refresh(feed_url):
     """Fetch the feed, upsert the podcast and its episodes. Returns the podcast id."""
+    if feed_url.startswith(PLAYLIST_PREFIX):
+        return add_youtube_playlist(feed_url[len(PLAYLIST_PREFIX):])
     root = ET.fromstring(_get(feed_url))
     ch = root.find("channel")
     if ch is None:
@@ -123,6 +125,39 @@ def is_youtube(url):
     return url.startswith("https://www.youtube.com/watch?v=")
 
 
+# Original-language titles: without this, YouTube may send titles auto-translated to English.
+YDL_OPTS = {"quiet": True, "no_warnings": True, "extractor_args": {"youtube": {"lang": ["ja"]}}}
+PLAYLIST_PREFIX = "youtube:playlist:"
+PLAYLIST_MAX = 500  # videos read from one playlist
+_YT_LIST = re.compile(r"[?&]list=([\w-]+)")
+
+
+def youtube_playlist_id(link):
+    """Playlist ID of a playlist page link (youtube.com/playlist?list=…). A video link that also
+    carries list= is treated as that single video."""
+    link = link.strip()
+    m = _YT_LIST.search(link)
+    return m.group(1) if m and "/playlist" in link else None
+
+
+def _youtube_list(conn, feed_url, title, author, image):
+    conn.execute(
+        "INSERT INTO podcasts(feed_url, title, author, image, description, refreshed_at) VALUES (?,?,?,?,?,?) "
+        "ON CONFLICT(feed_url) DO UPDATE SET title=excluded.title, author=excluded.author, image=excluded.image, "
+        "refreshed_at=excluded.refreshed_at", (feed_url, title, author, image, "", time.time()))
+    return conn.execute("SELECT id FROM podcasts WHERE feed_url=?", (feed_url,)).fetchone()["id"]
+
+
+def _add_video_row(conn, pid, feed_url, vid, title, description, thumb, pub, duration):
+    """Add a video as an episode, not transcribed yet (Transcribe downloads it). Returns its id."""
+    eid = hashlib.sha1(f"{feed_url}\n{vid}".encode()).hexdigest()[:16]
+    conn.execute(
+        "INSERT INTO episodes(id, podcast_id, guid, title, description, image, pub_date, duration, audio_url) "
+        "VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
+        (eid, pid, vid, title or vid, description, thumb, pub, duration, youtube_url(vid)))
+    return eid
+
+
 def add_youtube_video(link):
     """Add one YouTube video to the "YouTube" list. Returns (podcast id, episode id)."""
     import yt_dlp  # imported lazily: only needed for YouTube links
@@ -130,25 +165,41 @@ def add_youtube_video(link):
     vid = youtube_id(link)
     if not vid:
         raise ValueError("this YouTube link has no video ID")
-    with yt_dlp.YoutubeDL({"quiet": True, "no_warnings": True, "noplaylist": True}) as ydl:
+    with yt_dlp.YoutubeDL({**YDL_OPTS, "noplaylist": True}) as ydl:
         info = ydl.extract_info(youtube_url(vid), download=False, process=False)
     upload = info.get("upload_date")  # YYYYMMDD
     pub = time.mktime(time.strptime(upload, "%Y%m%d")) if upload else time.time()
     thumb = info.get("thumbnail") or f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
-    eid = hashlib.sha1(f"{YOUTUBE_FEED}\n{vid}".encode()).hexdigest()[:16]
     with connect() as conn:
-        conn.execute(
-            "INSERT INTO podcasts(feed_url, title, author, image, description, refreshed_at) VALUES (?,?,?,?,?,?) "
-            "ON CONFLICT(feed_url) DO UPDATE SET image=excluded.image, refreshed_at=excluded.refreshed_at",
-            (YOUTUBE_FEED, "YouTube", "Videos you added", thumb, "", time.time()))
-        pid = conn.execute("SELECT id FROM podcasts WHERE feed_url=?", (YOUTUBE_FEED,)).fetchone()["id"]
-        conn.execute(
-            "INSERT INTO episodes(id, podcast_id, guid, title, description, image, pub_date, duration, audio_url, "
-            "status, queued_at) VALUES (?,?,?,?,?,?,?,?,?,'queued',?) ON CONFLICT(id) DO NOTHING",
-            (eid, pid, vid, info.get("title") or vid,
-             f"{info.get('channel') or info.get('uploader') or ''}\n\n{info.get('description') or ''}".strip(),
-             thumb, pub, info.get("duration"), youtube_url(vid), time.time()))
+        pid = _youtube_list(conn, YOUTUBE_FEED, "YouTube", "Videos you added", thumb)
+        eid = _add_video_row(conn, pid, YOUTUBE_FEED, vid, info.get("title"),
+                             f"{info.get('channel') or info.get('uploader') or ''}\n\n{info.get('description') or ''}".strip(),
+                             thumb, pub, info.get("duration"))
     return pid, eid
+
+
+def add_youtube_playlist(list_id):
+    """Add (or refresh) a YouTube playlist as its own list, in the playlist's order. Returns its id."""
+    import yt_dlp
+
+    url = f"https://www.youtube.com/playlist?list={list_id}"
+    with yt_dlp.YoutubeDL({**YDL_OPTS, "extract_flat": "in_playlist", "playlistend": PLAYLIST_MAX}) as ydl:
+        info = ydl.extract_info(url, download=False)
+    entries = [e for e in (info.get("entries") or []) if e and e.get("id")]
+    if not entries:
+        raise ValueError("this playlist is empty or private")
+    thumbs = info.get("thumbnails") or []
+    image = thumbs[-1]["url"] if thumbs else f"https://i.ytimg.com/vi/{entries[0]['id']}/hqdefault.jpg"
+    feed_url = PLAYLIST_PREFIX + list_id
+    # Flat playlist entries have no dates: the list is shown in the playlist's own order.
+    base = time.time()
+    with connect() as conn:
+        pid = _youtube_list(conn, feed_url, info.get("title") or "YouTube playlist",
+                            info.get("channel") or info.get("uploader") or "", image)
+        for i, e in enumerate(entries):
+            _add_video_row(conn, pid, feed_url, e["id"], e.get("title"), e.get("channel") or "",
+                           f"https://i.ytimg.com/vi/{e['id']}/hqdefault.jpg", base - i, e.get("duration"))
+    return pid
 
 
 def refresh_all(log=print):

@@ -144,7 +144,7 @@ window.addEventListener("hashchange", route);
 async function libraryPage() {
   document.title = "Mimizuku";
   const podcasts = await api("/api/podcasts");
-  const input = h("input", { class: "field", type: "url", placeholder: "Podcast or YouTube link", autocomplete: "off" });
+  const input = h("input", { class: "field", type: "url", placeholder: "Podcast, YouTube video or playlist link", autocomplete: "off" });
   const addBtn = h("button", { class: "btn", type: "submit" }, "Add");
   const form = h("form", {
     class: "add-form", hidden: podcasts.length > 0,
@@ -174,7 +174,7 @@ async function libraryPage() {
       iconBtn("plus", "Add a podcast or video", () => { form.hidden = !form.hidden; if (!form.hidden) input.focus(); }),
       iconBtn("gear", "Settings", () => (location.hash = "#/settings"))),
     h("div", { class: "page" }, form,
-      podcasts.length ? grid : h("p", { class: "empty" }, "Add a podcast with its Spotify, Apple Podcasts or RSS link, or a YouTube video.")));
+      podcasts.length ? grid : h("p", { class: "empty" }, "Add a podcast (Spotify, Apple Podcasts or RSS link), a YouTube video or a whole YouTube playlist.")));
 }
 
 // ---------------------------------------------------------------- podcast page
@@ -196,6 +196,7 @@ async function podcastPage(pid) {
   const list = h("div");
   const more = h("button", { class: "btn secondary more", hidden: true }, "More episodes");
   const rows = new Map();
+  let isPlaylist = false; // YouTube playlists have no dates: their videos are listed in playlist order
 
   const transcribe = async (ep, e) => {
     e.stopPropagation();
@@ -208,7 +209,7 @@ async function podcastPage(pid) {
     const row = h("div", { class: "episode", role: "button", tabindex: "0", onclick: () => (location.hash = `#/episode/${ep.id}`) },
       h("div", { class: "ep-main" },
         h("div", { class: "ep-title" }, ep.title),
-        h("div", { class: "ep-meta" }, [fmtDate(ep.pub_date), fmtDur(ep.duration)].filter(Boolean).join(" · "))),
+        h("div", { class: "ep-meta" }, [isPlaylist ? "" : fmtDate(ep.pub_date), fmtDur(ep.duration)].filter(Boolean).join(" · "))),
       statusChip(ep, (e) => transcribe(ep, e)));
     const old = rows.get(ep.id);
     if (old) old.replaceWith(row); else list.append(row);
@@ -217,6 +218,7 @@ async function podcastPage(pid) {
 
   const load = async () => {
     const data = await api(`/api/podcasts/${pid}/episodes?offset=${offset}&limit=${PAGE}`);
+    isPlaylist = (data.podcast.feed_url || "").startsWith("youtube:playlist:");
     data.episodes.forEach(renderRow);
     offset += data.episodes.length;
     more.hidden = data.episodes.length < PAGE;
@@ -299,6 +301,7 @@ async function playerPage(eid) {
   document.title = ep.title;
   const isVideo = ep.media === "video";
   const media = isVideo ? videoEl : audioEl;
+  if (isVideo) videoEl.poster = ep.image || ""; // the thumbnail until the video is downloaded
   if (media !== audio) { audio.pause(); audio = media; }
 
   const transcript = h("div", { class: "transcript" });
@@ -500,8 +503,10 @@ async function showTranscribePrompt(ep, box, onDone) {
     const pct = Math.round((e.progress || 0) * 100);
     if (e.status === "new" || e.status === "error") {
       body.replaceChildren(
-        h("p", {}, e.status === "error" ? `Transcription failed: ${e.error || ""}` : "This episode is not transcribed yet. You can already listen to it."),
-        h("button", { class: "btn", onclick: async () => { await api(`/api/episodes/${ep.id}/transcribe`, { method: "POST" }); poll(); } }, "Transcribe episode"));
+        h("p", {}, e.status === "error" ? `Transcription failed: ${e.error || ""}`
+          : ep.media === "video" ? "This video is not downloaded yet. Transcribe it to watch it here with its transcript."
+          : "This episode is not transcribed yet. You can already listen to it."),
+        h("button", { class: "btn", onclick: async () => { await api(`/api/episodes/${ep.id}/transcribe`, { method: "POST" }); poll(); } }, ep.media === "video" ? "Transcribe video" : "Transcribe episode"));
     } else {
       const label = { queued: "Waiting for the GPU…", downloading: "Downloading…", transcribing: "Transcribing…" }[e.status] || "";
       body.replaceChildren(h("div", { class: "progress-ring" }, `${pct}%`), h("p", {}, label));

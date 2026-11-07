@@ -86,9 +86,11 @@ def podcasts():
 async def add_podcast(request: Request):
     link = (await request.json()).get("link", "")
     try:
+        if (list_id := feeds.youtube_playlist_id(link)):
+            return {"id": feeds.add_youtube_playlist(list_id)}
         if feeds.youtube_id(link):
+            # Added to the list only: Transcribe downloads and transcribes it when wanted.
             pid, eid = feeds.add_youtube_video(link)
-            ensure_worker()  # download and transcribe it right away
             return {"id": pid, "episode": eid}
         pid = feeds.refresh(feeds.resolve_feed_url(link))
     except Exception as e:
@@ -127,15 +129,17 @@ def _delete_episode_files(eid):
 
 @app.delete("/api/episodes/{eid}")
 def delete_episode(eid: str):
-    """Remove an episode and its audio/video and transcript. A YouTube video is removed for good
-    (it can be added again by its link); a podcast episode is hidden, so the feed doesn't bring it back."""
+    """Remove an episode and its audio/video and transcript. A video added by hand is removed for good
+    (it can be added again by its link); a podcast or playlist episode is hidden, so a refresh doesn't
+    bring it back."""
     with connect() as conn:
-        e = conn.execute("SELECT podcast_id, audio_url, status FROM episodes WHERE id=?", (eid,)).fetchone()
+        e = conn.execute("SELECT e.podcast_id, e.audio_url, e.status, p.feed_url FROM episodes e "
+                         "JOIN podcasts p ON p.id = e.podcast_id WHERE e.id=?", (eid,)).fetchone()
         if not e:
             raise HTTPException(404)
         if e["status"] in ("downloading", "transcribing"):
             raise HTTPException(409, "this episode is being transcribed: try again in a moment")
-        if feeds.is_youtube(e["audio_url"] or ""):
+        if e["feed_url"] == feeds.YOUTUBE_FEED:  # a video added by hand: removed for good
             conn.execute("DELETE FROM episodes WHERE id=?", (eid,))
             # An empty YouTube list disappears from the library.
             if not conn.execute("SELECT 1 FROM episodes WHERE podcast_id=?", (e["podcast_id"],)).fetchone():
