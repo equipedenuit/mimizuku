@@ -77,7 +77,8 @@ def podcasts():
     with connect() as conn:
         rows = conn.execute(
             "SELECT p.*, COUNT(e.id) AS episodes, SUM(e.status='done') AS transcribed, MAX(e.pub_date) AS latest "
-            "FROM podcasts p LEFT JOIN episodes e ON e.podcast_id = p.id GROUP BY p.id ORDER BY latest DESC")
+            "FROM podcasts p LEFT JOIN episodes e ON e.podcast_id = p.id AND e.deleted = 0 "
+            "GROUP BY p.id ORDER BY latest DESC")
         return [dict(r) for r in rows]
 
 
@@ -112,12 +113,37 @@ def delete_podcast(pid: int):
         ids = [r["id"] for r in conn.execute("SELECT id FROM episodes WHERE podcast_id=?", (pid,))]
         conn.execute("DELETE FROM podcasts WHERE id=?", (pid,))
     for eid in ids:
-        for f in [*AUDIO_DIR.glob(f"{eid}.*"), TRANSCRIPT_DIR / f"{eid}.json"]:
-            f.unlink(missing_ok=True)
+        _delete_episode_files(eid)
     return {"ok": True}
 
 
 EPISODE_COLS = "id, podcast_id, title, image, pub_date, duration, status, progress, error"
+
+
+def _delete_episode_files(eid):
+    for f in [*AUDIO_DIR.glob(f"{eid}.*"), TRANSCRIPT_DIR / f"{eid}.json"]:
+        f.unlink(missing_ok=True)
+
+
+@app.delete("/api/episodes/{eid}")
+def delete_episode(eid: str):
+    """Remove an episode and its audio/video and transcript. A YouTube video is removed for good
+    (it can be added again by its link); a podcast episode is hidden, so the feed doesn't bring it back."""
+    with connect() as conn:
+        e = conn.execute("SELECT podcast_id, audio_url, status FROM episodes WHERE id=?", (eid,)).fetchone()
+        if not e:
+            raise HTTPException(404)
+        if e["status"] in ("downloading", "transcribing"):
+            raise HTTPException(409, "this episode is being transcribed: try again in a moment")
+        if feeds.is_youtube(e["audio_url"] or ""):
+            conn.execute("DELETE FROM episodes WHERE id=?", (eid,))
+            # An empty YouTube list disappears from the library.
+            if not conn.execute("SELECT 1 FROM episodes WHERE podcast_id=?", (e["podcast_id"],)).fetchone():
+                conn.execute("DELETE FROM podcasts WHERE id=?", (e["podcast_id"],))
+        else:
+            conn.execute("UPDATE episodes SET deleted=1, status='new', progress=0, error=NULL WHERE id=?", (eid,))
+    _delete_episode_files(eid)
+    return {"ok": True, "podcast_id": e["podcast_id"]}
 
 
 @app.get("/api/podcasts/{pid}/episodes")
@@ -126,7 +152,7 @@ def episodes(pid: int, offset: int = 0, limit: int = 50):
         p = conn.execute("SELECT * FROM podcasts WHERE id=?", (pid,)).fetchone()
         if not p:
             raise HTTPException(404)
-        rows = conn.execute(f"SELECT {EPISODE_COLS} FROM episodes WHERE podcast_id=? "
+        rows = conn.execute(f"SELECT {EPISODE_COLS} FROM episodes WHERE podcast_id=? AND deleted=0 "
                             "ORDER BY pub_date DESC LIMIT ? OFFSET ?", (pid, limit, offset))
         return {"podcast": dict(p), "episodes": [dict(r) for r in rows]}
 

@@ -57,6 +57,10 @@ def init():
         d.mkdir(parents=True, exist_ok=True)
     with connect() as conn:
         conn.executescript(SCHEMA)
+        # Deleted podcast episodes stay as hidden rows, so a feed refresh does not bring them back.
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(episodes)")}
+        if "deleted" not in cols:
+            conn.execute("ALTER TABLE episodes ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0")
 
 
 # Default note format: Lapis (https://github.com/donkuri/lapis). Values are templates using

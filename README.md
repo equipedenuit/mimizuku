@@ -131,6 +131,7 @@ Mimizuku now starts with your computer. Check it with `systemctl --user status m
 - The graphics card is only used during transcription and is released 3 minutes after the last one.
 - Episodes, videos, transcripts and dictionaries are stored on your computer in `~/mimizuku/data/`. Your phone only keeps your playback positions and speed.
 - A 1080p video takes roughly 150 to 250 MB per 10 minutes on your computer.
+- To free space, delete an episode or video with the 🗑 button in the player, or remove a whole podcast from its page. Deleted podcast episodes do not come back when the feed refreshes.
 - Restart: `systemctl --user restart mimizuku`. Logs: `journalctl --user -u mimizuku`.
 
 ## Credits and license

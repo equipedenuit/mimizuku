@@ -239,11 +239,18 @@ async function podcastPage(pid) {
     h("header", { class: "topbar" },
       iconBtn("back", "Back", () => (location.hash = "#/")),
       h("div", { class: "title-sm" }, h("div", { class: "t1" }, p.title)),
-      iconBtn("refresh", "Refresh", async () => {
-        await api(`/api/podcasts/${pid}/refresh`, { method: "POST" });
-        toast("Feed refreshed");
-        route();
-      })),
+      h("div", { class: "topbar-actions" },
+        p.feed_url === "youtube:videos" ? null : iconBtn("refresh", "Refresh", async () => {
+          await api(`/api/podcasts/${pid}/refresh`, { method: "POST" });
+          toast("Feed refreshed");
+          route();
+        }),
+        iconBtn("trash", "Remove from library", async () => {
+          if (!confirm(`Remove “${p.title}” from your library? Its downloaded episodes and transcripts will be deleted from your computer.`)) return;
+          await api(`/api/podcasts/${pid}`, { method: "DELETE" });
+          toast("Removed from library", 1600);
+          location.hash = "#/";
+        }))),
     h("div", { class: "page" },
       h("div", { class: "podcast-head" },
         p.image ? h("img", { src: p.image, alt: "" }) : null,
@@ -324,7 +331,7 @@ async function playerPage(eid) {
     h("header", { class: "topbar" },
       iconBtn("back", "Back", () => (location.hash = `#/podcast/${ep.podcast_id}`)),
       h("div", { class: "title-sm" }, h("div", { class: "t1" }, ep.title), h("div", { class: "t2" }, ep.podcast.title)),
-      h("span", { style: "width:40px" })),
+      iconBtn("trash", isVideo ? "Delete video" : "Delete episode", () => deleteEpisode(ep, isVideo))),
     videoBox, transcript, followPill,
     h("div", { class: "controls" },
       scrubber, h("div", { class: "times" }, tCur, tDur),
@@ -456,6 +463,22 @@ async function playerPage(eid) {
       const ws = s.textEl.children;
       for (let k = 0; k < s.words.length; k++) ws[k].classList.toggle("spoken", s.words[k].start <= t);
     }
+  }
+}
+
+async function deleteEpisode(ep, isVideo) {
+  const what = isVideo ? "this video" : "this episode";
+  if (!confirm(`Delete ${what}? Its ${isVideo ? "video" : "audio"} and transcript will be removed from your computer.`)) return;
+  try {
+    const { podcast_id } = await api(`/api/episodes/${ep.id}`, { method: "DELETE" });
+    if (audio.dataset.eid === ep.id) { audio.pause(); audio.removeAttribute("src"); audio.load(); audio.dataset.eid = ""; }
+    try { localStorage.removeItem(`pos:${ep.id}`); } catch { /* private mode */ }
+    toast(isVideo ? "Video deleted" : "Episode deleted", 1600);
+    // The YouTube list disappears with its last video: go back to the library then.
+    const listLeft = await api(`/api/podcasts/${podcast_id}/episodes?limit=1`).then(() => true, () => false);
+    location.hash = listLeft ? `#/podcast/${podcast_id}` : "#/";
+  } catch (e) {
+    toast(e.message, 4000);
   }
 }
 

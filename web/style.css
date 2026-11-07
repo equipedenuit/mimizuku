@@ -67,6 +67,7 @@ a { color: var(--accent); }
   padding: max(10px, calc(var(--safe-top) + 26px)) 16px 10px;
   background: var(--bg);
 }
+.topbar-actions { display: flex; gap: 2px; flex: none; }
 .topbar h1 { flex: 1; margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
 .topbar .title-sm { flex: 1; min-width: 0; text-align: center; }
 .topbar .title-sm .t1 { font-size: 15px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
