@@ -132,9 +132,12 @@ a { color: var(--accent); }
 .video-box { flex: none; background: #000; }
 .video-box video { display: block; width: 100%; max-height: 38dvh; aspect-ratio: 16 / 9; object-fit: contain; background: #000; }
 .transcript {
-  flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  /* position: relative makes each line's offsetTop relative to this box (used to scroll to it). */
+  position: relative; flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
   padding: 18vh 22px 40vh; scroll-behavior: auto;
 }
+/* With a video above, keep the margins small enough for the controls to stay on screen. */
+.player.has-video .transcript { padding: 4vh 22px 30vh; }
 .seg {
   position: relative; margin: 0 0 6px; padding: 10px 12px 10px 14px; border-radius: 14px;
   font-size: 21px; line-height: 1.75; color: var(--fg-3);

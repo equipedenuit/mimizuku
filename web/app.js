@@ -303,7 +303,7 @@ async function playerPage(eid) {
     audio.playbackRate = speed; speedBtn.textContent = `${speed}×`; store.set("speed", speed);
   };
 
-  view.append(h("div", { class: "player" },
+  view.append(h("div", { class: isVideo ? "player has-video" : "player" },
     h("header", { class: "topbar" },
       iconBtn("back", "Back", () => (location.hash = `#/podcast/${ep.podcast_id}`)),
       h("div", { class: "title-sm" }, h("div", { class: "t1" }, ep.title), h("div", { class: "t2" }, ep.podcast.title)),
