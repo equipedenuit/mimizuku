@@ -187,7 +187,22 @@ def lookup(q: str):
 
 @app.get("/api/dictionaries")
 def dictionaries():
-    return dictionary.dictionaries(include_disabled=True)
+    """Dictionaries with their badge colour. A dictionary gets its colour once, the first one no
+    other dictionary uses, so colours stay put when the order changes."""
+    dicts = dictionary.dictionaries(include_disabled=True)
+    colors = json.loads(db.get_settings()["dict_colors"])
+    changed = False
+    for d in sorted(dicts, key=lambda d: d["id"]):  # import order
+        if d["title"] not in colors:
+            used = set(colors.values())
+            free = [c for c in db.DICT_COLORS if c not in used]
+            colors[d["title"]] = free[0] if free else db.DICT_COLORS[len(colors) % len(db.DICT_COLORS)]
+            changed = True
+    if changed:
+        db.set_settings({"dict_colors": json.dumps(colors, ensure_ascii=False)})
+    for d in dicts:
+        d["color"] = colors[d["title"]]
+    return dicts
 
 
 @app.put("/api/dictionaries")

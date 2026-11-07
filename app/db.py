@@ -86,7 +86,11 @@ SETTING_DEFAULTS = {
     "anki_formats": json.dumps(DEFAULT_ANKI_FORMATS, ensure_ascii=False),
     "anki_tags": "Mimizuku",
     "anki_allow_duplicates": "0",
+    "dict_colors": "{}",                   # {dictionary title: badge colour}, kept when the order changes
 }
+
+# Badge colours for dictionaries: muted, far apart in hue, readable with white text.
+DICT_COLORS = ["#3d78a8", "#b8553f", "#2f8a76", "#8a5fb0", "#a8742a", "#b04a78", "#5f8a3a", "#6e6a62"]
 
 
 def get_settings():

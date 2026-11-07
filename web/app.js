@@ -77,8 +77,23 @@ async function loadDictionaries() {
   const list = await api("/api/dictionaries");
   dicts.byTitle = new Map(list.map((d) => [d.title, d]));
   document.querySelectorAll("style[data-hoshidicts-dictionary-style]").forEach((s) => s.remove());
-  HDGlossary.applyDictionaryStyles(document, document.head, Date.now(),
-    list.filter((d) => d.enabled && d.styles).map((d) => ({ dictionary: d.title, styles: d.styles })));
+  // Dictionaries ship their own CSS, and some enlarge headwords or examples (1.3em…), which
+  // made the boxes look uneven. Enlargements are capped at the normal size. When a dictionary
+  // enlarges its whole body instead (明鏡: [data-sc-body] 1.25em, with smaller parts inside),
+  // its base size is divided by the same factor, so its main text lands at the normal size too.
+  const bodyScale = {};
+  const evenSizes = (title, css) => css.replace(/([^{}@]+)\{([^{}]*)\}/g, (rule, selector, body) =>
+    rule.replace(/font-size\s*:\s*(\d*\.?\d+)(em|%)/g, (m, v, unit) => {
+      const scale = unit === "%" ? Number(v) / 100 : Number(v);
+      if (scale <= 1) return m;
+      if (/data-sc-body/.test(selector)) { bodyScale[title] = Math.max(bodyScale[title] || 1, scale); return m; }
+      return "font-size: 1em";
+    }));
+  const enabled = list.filter((d) => d.enabled && d.styles).map((d) => ({ dictionary: d.title, styles: evenSizes(d.title, d.styles) }));
+  HDGlossary.applyDictionaryStyles(document, document.head, Date.now(), enabled);
+  const compensate = Object.entries(bodyScale).map(([title, k]) =>
+    `.gsm-hoshidicts-glossary-content[data-hoshidicts-dictionary="${CSS.escape(title)}"] { font-size: calc(1em / ${k}); }`).join("\n");
+  document.head.append(h("style", { "data-hoshidicts-dictionary-style": "even-sizes" }, compensate));
   dicts.loaded = true;
   return list;
 }
@@ -586,13 +601,9 @@ async function markKnownWords(bodyEl, query) {
   }
 }
 
-// A stable colour per dictionary, for its badge (like Hachidori), from a muted palette that
-// matches the app's warm tones. White text stays readable on each of them.
-const DICT_COLORS = ["#b8553f", "#a8742a", "#6c8a3a", "#2f8a76", "#3d78a8", "#6a5fb0", "#9c5294", "#7d6650"];
+// Each dictionary's badge colour is given by the server once and never changes (like Hachidori).
 function dictColor(name) {
-  let hash = 0;
-  for (const ch of name) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
-  return DICT_COLORS[hash % DICT_COLORS.length];
+  return dicts.byTitle?.get(name)?.color || "#6e6a62";
 }
 
 const KNOWN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/></svg>';
