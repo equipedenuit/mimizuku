@@ -578,6 +578,40 @@ async function lookupHistoryPush(query) {
   await renderLookup();
 }
 
+// Tap a word inside a definition to look it up too (like Yomitan's nested lookups).
+// The text from the tapped character on is scanned, as in the transcript; Back returns.
+const LOOKUP_START = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー々〆ヶ\p{L}]/u;
+function textFromPoint(root, x, y) {
+  let node, off;
+  if (document.caretPositionFromPoint) {
+    const p = document.caretPositionFromPoint(x, y); if (!p) return null; node = p.offsetNode; off = p.offset;
+  } else if (document.caretRangeFromPoint) {
+    const r = document.caretRangeFromPoint(x, y); if (!r) return null; node = r.startContainer; off = r.startOffset;
+  } else return null;
+  if (node?.nodeType !== Node.TEXT_NODE || !root.contains(node) || node.parentElement.closest("rt")) return null;
+  // Tapping the right half of a character puts the caret after it: use the glyph under the finger.
+  if (off > 0) {
+    const range = document.createRange(); range.setStart(node, off - 1); range.setEnd(node, off);
+    const rect = range.getBoundingClientRect();
+    if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) off -= 1;
+  }
+  if (off >= node.data.length || !LOOKUP_START.test(node.data[off])) return null;
+  let text = node.data.slice(off);
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  walker.currentNode = node;
+  for (let n = walker.nextNode(); n && text.length < 24; n = walker.nextNode()) {
+    if (!n.parentElement.closest("rt")) text += n.data;
+  }
+  return text;
+}
+$("#sheet-body").addEventListener("click", (e) => {
+  if (e.target.closest("a, button, summary, input, .lookup-nav, .entry-head")) return;
+  const content = e.target.closest(".gsm-hoshidicts-glossary-content");
+  if (!content) return;
+  const text = textFromPoint(content, e.clientX, e.clientY);
+  if (text) lookupHistoryPush(text);
+});
+
 async function renderLookup() {
   const query = sheet.stack[sheet.stack.length - 1];
   const bodyEl = $("#sheet-body");
@@ -586,7 +620,7 @@ async function renderLookup() {
   const isRoot = sheet.stack.length === 1;
   if (isRoot && sheet.ctx) highlightMatch(sheet.ctx.seg, sheet.ctx.offset, res.length);
   const nav = sheet.stack.length > 1
-    ? h("div", { class: "lookup-nav" }, iconBtn("back", "Back", () => { sheet.stack.pop(); renderLookup(); }), query)
+    ? h("div", { class: "lookup-nav" }, iconBtn("back", "Back", () => { sheet.stack.pop(); renderLookup(); }), query.slice(0, res.length || query.length))
     : null;
   if (!res.entries.length) {
     bodyEl.replaceChildren(nav || "", h("div", { class: "no-result" }, "No results"));
@@ -684,7 +718,9 @@ const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">"
 async function addCard(entry, btn, matchLength) {
   const { seg, offset } = sheet.ctx;
   const len = matchLength || entry.source.length;
-  const sentence = `${esc(seg.text.slice(0, offset))}<b>${esc(seg.text.slice(offset, offset + len))}</b>${esc(seg.text.slice(offset + len))}`;
+  // A word looked up from a definition (nested lookup) is not in the sentence: nothing to bold then.
+  const sentence = matchLength === 0 ? esc(seg.text)
+    : `${esc(seg.text.slice(0, offset))}<b>${esc(seg.text.slice(offset, offset + len))}</b>${esc(seg.text.slice(offset + len))}`;
   const glossary = h("div");
   const ol = h("ol");
   for (const d of entry.definitions) {
