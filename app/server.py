@@ -253,16 +253,66 @@ def dict_file(dict_id: int, path: str):
 
 # ---------- Anki ----------
 
+def _public_settings():
+    s = db.get_settings()
+    s["anki_formats"] = json.loads(s["anki_formats"])
+    s["anki_allow_duplicates"] = s["anki_allow_duplicates"] == "1"
+    s["anki_key"] = "set" if s["anki_key"] else ""  # never send the key back to the browser
+    return s
+
+
 @app.get("/api/settings")
 def get_settings():
-    return {**db.get_settings(), "anki_decks": anki.deck_names()}
+    return {**_public_settings(), "anki_markers": anki.MARKERS}
 
 
 @app.put("/api/settings")
 async def put_settings(request: Request):
-    values = {k: str(v).strip() for k, v in (await request.json()).items() if str(v).strip()}
+    values = {}
+    for k, v in (await request.json()).items():
+        if k == "anki_formats":
+            if not isinstance(v, dict) or not all(isinstance(f, dict) for f in v.values()):
+                raise HTTPException(400, "anki_formats must be an object")
+            values[k] = json.dumps(v, ensure_ascii=False)
+        elif k == "anki_allow_duplicates":
+            values[k] = "1" if v else "0"
+        elif k == "anki_key":
+            values[k] = str(v).strip()  # may be empty: removes the key
+        elif str(v).strip():
+            values[k] = str(v).strip()
     db.set_settings(values)
-    return db.get_settings()
+    return _public_settings()
+
+
+@app.post("/api/anki/check")
+async def anki_check(request: Request):
+    """Try an AnkiConnect address (and key) before saving them."""
+    body = await request.json()
+    try:
+        version = anki.invoke("version", url=body.get("url") or None, key=body.get("key"))
+        return {"ok": True, "version": version}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+
+@app.get("/api/anki/catalog")
+def anki_catalog():
+    """Decks and note types from Anki ("Fetch decks and models")."""
+    try:
+        return {"decks": sorted(anki.invoke("deckNames")), "models": sorted(anki.invoke("modelNames"))}
+    except Exception as e:
+        raise HTTPException(503, f"Anki is not reachable: {e}")
+
+
+@app.get("/api/anki/fields")
+def anki_fields(model: str):
+    try:
+        names = anki.invoke("modelFieldNames", modelName=model)
+    except anki.AnkiUnavailable as e:
+        raise HTTPException(503, f"Anki is not reachable: {e}")
+    except Exception as e:
+        raise HTTPException(400, str(e))
+    return {"model": model, "fields": anki.guess_fields(model, names)}
 
 
 @app.post("/api/anki")
@@ -275,7 +325,7 @@ async def add_card(request: Request):
     with connect() as conn:
         row = conn.execute("SELECT audio_url FROM episodes WHERE id=?", (card["episode_id"],)).fetchone()
     youtube = bool(row) and feeds.is_youtube(row["audio_url"] or "")
-    card["deck"] = db.get_settings()["anki_deck_youtube" if youtube else "anki_deck_podcast"]
+    card["format"] = anki.card_format("youtube" if youtube else "podcast")
     status_, detail = anki.enqueue(card)
     code = 200 if status_ in ("added", "pending") else 502
     return JSONResponse({"status": status_, "detail": detail}, status_code=code)

@@ -1,4 +1,5 @@
 """SQLite storage shared by the server and the transcription worker."""
+import json
 import sqlite3
 from pathlib import Path
 
@@ -58,9 +59,33 @@ def init():
         conn.executescript(SCHEMA)
 
 
+# Default note format: Lapis (https://github.com/donkuri/lapis). Values are templates using
+# the markers listed in anki.MARKERS; any other text is copied as-is.
+DEFAULT_ANKI_FIELDS = {
+    "Expression": "{expression}",
+    "ExpressionReading": "{reading}",
+    "ExpressionFurigana": "{furigana}",
+    "ExpressionAudio": "{word-audio}",
+    "Sentence": "{sentence}",
+    "SentenceAudio": "{sentence-audio}",
+    "Glossary": "{glossary}",
+    "Picture": "{picture}",
+    "IsWordAndSentenceCard": "Y",
+    "MiscInfo": "{source}",
+}
+
+# One card format per source, like Hoshi Reader's formats: deck, note type and field templates.
+DEFAULT_ANKI_FORMATS = {
+    "podcast": {"deck": "Podcasts", "model": "Lapis", "fields": DEFAULT_ANKI_FIELDS},
+    "youtube": {"deck": "YouTube", "model": "Lapis", "fields": DEFAULT_ANKI_FIELDS},
+}
+
 SETTING_DEFAULTS = {
-    "anki_deck_podcast": "Podcasts",   # deck for cards mined from podcast episodes
-    "anki_deck_youtube": "YouTube",    # deck for cards mined from YouTube videos
+    "anki_url": "http://127.0.0.1:8765",  # AnkiConnect address
+    "anki_key": "",                        # AnkiConnect API key, if one is set
+    "anki_formats": json.dumps(DEFAULT_ANKI_FORMATS, ensure_ascii=False),
+    "anki_tags": "Mimizuku",
+    "anki_allow_duplicates": "0",
 }
 
 

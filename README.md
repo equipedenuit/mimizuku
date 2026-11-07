@@ -78,10 +78,10 @@ In Mimizuku, open **Settings** (⚙️) → **Import a dictionary (.zip)**. You 
 
 1. Install [Anki](https://apps.ankiweb.net/) on your computer.
 2. In Anki, go to **Tools → Add-ons → Get Add-ons** and enter `2055492159` to install **AnkiConnect**. Restart Anki.
-3. Download `Lapis.apkg` from [Lapis](https://github.com/donkuri/lapis/releases/latest) and open it in Anki (**File → Import**). This adds the card type Mimizuku uses.
+3. Download `Lapis.apkg` from [Lapis](https://github.com/donkuri/lapis/releases/latest) and open it in Anki (**File → Import**). This adds the card type Mimizuku uses by default. You can use another note type instead (see below).
 4. For word pronunciations, also install **Local Audio Server for Yomichan** (code `1045800357`) and its audio files by following [its guide](https://github.com/Aquafina-water-bottle/local-audio-yomichan). Choose the MP3 version if you study on an iPhone.
 
-By default, cards from podcasts go to the **Podcasts** deck and cards from videos to the **YouTube** deck. You can choose other decks in **Settings → Anki**. Anki must be open on your computer; if it is closed, cards are kept and sent as soon as it opens. Sync Anki to review them on your phone.
+By default, cards use the Lapis note type and go to the **Podcasts** deck (podcasts) or the **YouTube** deck (videos). In **Settings → Anki** you can connect to another AnkiConnect address, and give podcasts and videos their own deck, note type and fields. Each field is filled with a marker such as `{expression}`, `{sentence}`, `{sentence-audio}` or `{glossary}`, or with your own text. Anki must be open on your computer; if it is closed, cards are kept and sent as soon as it opens. Sync Anki to review them on your phone.
 
 ### 7. Access Mimizuku from your phone
 

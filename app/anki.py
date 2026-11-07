@@ -1,22 +1,35 @@
-"""Lapis notes through AnkiConnect (Anki on this PC). Cards wait in a queue while Anki is closed."""
+"""Anki notes through AnkiConnect. The note type and fields are set in Settings (Lapis by default).
+Cards wait in a queue while Anki is closed."""
 import base64
 import hashlib
 import json
 import logging
+import re
 import subprocess
 import threading
 import time
 import urllib.parse
 import urllib.request
 
+from . import db
 from .db import AUDIO_DIR, connect
 
-ANKICONNECT = "http://127.0.0.1:8765"
 LOCAL_AUDIO = "http://127.0.0.1:5050/"  # "Local Audio Server for Yomichan" add-on
-DECK = "Podcasts"  # fallback; the deck normally comes with each card (see server.add_card)
-MODEL = "Lapis"
-TAGS = ["Podcasts"]
 RETRY_S = 60
+
+# Markers usable in field templates.
+MARKERS = {
+    "expression": "The word, in its dictionary form",
+    "reading": "Its reading in kana",
+    "furigana": "The word with its reading, as 漢字[かな]",
+    "sentence": "The sentence, with the word in bold",
+    "sentence-audio": "Audio clip of the sentence",
+    "word-audio": "Pronunciation of the word (Local Audio Server add-on)",
+    "glossary": "Definitions from your enabled dictionaries",
+    "picture": "Picture of the scene (videos only)",
+    "source": "Podcast or video, episode and time",
+}
+MARKER_RE = re.compile(r"\{(" + "|".join(re.escape(m) for m in MARKERS) + r")\}")
 
 log = logging.getLogger("anki")
 
@@ -25,10 +38,18 @@ class AnkiUnavailable(Exception):
     pass
 
 
-def invoke(action, **params):
-    body = json.dumps({"action": action, "version": 6, "params": params}).encode()
+def invoke(action, url=None, key=None, **params):
+    s = db.get_settings()
+    url = url or s["anki_url"]
+    key = s["anki_key"] if key is None else key
+    if not url.startswith(("http://", "https://")):
+        raise AnkiUnavailable(f"invalid AnkiConnect address: {url}")
+    payload = {"action": action, "version": 6, "params": params}
+    if key:
+        payload["key"] = key
+    body = json.dumps(payload).encode()
     try:
-        with urllib.request.urlopen(ANKICONNECT, body, timeout=15) as r:
+        with urllib.request.urlopen(url, body, timeout=15) as r:
             resp = json.loads(r.read())
     except OSError as e:
         raise AnkiUnavailable(str(e)) from e
@@ -90,39 +111,76 @@ def _store(name, data):
     return invoke("storeMediaFile", filename=name, data=base64.b64encode(data).decode())
 
 
+def card_format(source):
+    """Deck, note type, fields and options for a new card from "podcast" or "youtube"."""
+    s = db.get_settings()
+    fmt = json.loads(s["anki_formats"]).get(source) or db.DEFAULT_ANKI_FORMATS[source]
+    return {**fmt, "tags": s["anki_tags"].split(), "allow_duplicates": s["anki_allow_duplicates"] == "1"}
+
+
 def send(card):
     """Create the note now. Raises AnkiUnavailable if Anki is not running."""
     invoke("version")
-    deck = card.get("deck") or DECK
+    fmt = card.get("format") or card_format("podcast")
+    deck = fmt["deck"]
     if deck not in invoke("deckNames"):
         invoke("createDeck", deck=deck)
     key = hashlib.sha1(f"{card['episode_id']}{card['start']}{card['expression']}".encode()).hexdigest()[:12]
-    sentence_audio = f"podcast_{key}.mp3"
-    _store(sentence_audio, _clip(card["episode_id"], card["start"], card["end"]))
-    word_audio = ""
-    if (data := _word_audio(card["expression"], card["reading"])) is not None:
-        word_audio = f"podcast_word_{key}.mp3"
-        _store(word_audio, data)
-    picture = ""
-    if (frame := _frame(card["episode_id"], (card["start"] + card["end"]) / 2)) is not None:
-        picture = f"podcast_{key}.jpg"
-        _store(picture, frame)
-    fields = {
-        "Expression": card["expression"],
-        "ExpressionReading": card["reading"],
-        "ExpressionFurigana": _furigana(card["expression"], card["reading"]),
-        "ExpressionAudio": f"[sound:{word_audio}]" if word_audio else "",
-        "Sentence": card["sentence_html"],
-        "SentenceAudio": f"[sound:{sentence_audio}]",
-        "Glossary": card["glossary_html"],
-        "Picture": f'<img src="{picture}">' if picture else "",
-        "IsWordAndSentenceCard": "Y",  # same card type as the Hachidori notes
-        "MiscInfo": card.get("source", ""),
+    used = {m for template in fmt["fields"].values() for m in MARKER_RE.findall(template)}
+
+    values = {
+        "expression": card["expression"],
+        "reading": card["reading"],
+        "furigana": _furigana(card["expression"], card["reading"]),
+        "sentence": card["sentence_html"],
+        "glossary": card["glossary_html"],
+        "source": card.get("source", ""),
+        "sentence-audio": "", "word-audio": "", "picture": "",
     }
+    # Media is only made and uploaded when a field uses it.
+    if "sentence-audio" in used:
+        name = f"podcast_{key}.mp3"
+        _store(name, _clip(card["episode_id"], card["start"], card["end"]))
+        values["sentence-audio"] = f"[sound:{name}]"
+    if "word-audio" in used and (data := _word_audio(card["expression"], card["reading"])) is not None:
+        name = f"podcast_word_{key}.mp3"
+        _store(name, data)
+        values["word-audio"] = f"[sound:{name}]"
+    if "picture" in used and (frame := _frame(card["episode_id"], (card["start"] + card["end"]) / 2)) is not None:
+        name = f"podcast_{key}.jpg"
+        _store(name, frame)
+        values["picture"] = f'<img src="{name}">'
+
+    fields = {field: MARKER_RE.sub(lambda m: values[m.group(1)], template)
+              for field, template in fmt["fields"].items()}
     return invoke("addNote", note={
-        "deckName": deck, "modelName": MODEL, "fields": fields, "tags": TAGS,
-        "options": {"allowDuplicate": False, "duplicateScope": "deck"},
+        "deckName": deck, "modelName": fmt["model"], "fields": fields, "tags": fmt["tags"],
+        "options": {"allowDuplicate": fmt.get("allow_duplicates", False), "duplicateScope": "deck"},
     })
+
+
+def guess_fields(model, field_names):
+    """Starting templates for a note type, guessed from its field names."""
+    if model == "Lapis":
+        return {f: db.DEFAULT_ANKI_FIELDS.get(f, "") for f in field_names}
+    def guess(name):
+        n = name.lower()
+        has = lambda *words: any(w in n for w in words)
+        if has("pitch", "freq", "translation", "eng", "hint", "focus", "production", "selection"):
+            return ""
+        if has("sentence", "context") or n.startswith("sent"):
+            if has("audio", "sound"): return "{sentence-audio}"
+            if has("furigana", "reading", "kana"): return ""
+            return "{sentence}"
+        if has("audio", "sound"): return "{word-audio}"
+        if has("picture", "image", "screenshot", "photo"): return "{picture}"
+        if has("furigana"): return "{furigana}"
+        if has("reading", "kana"): return "{reading}"
+        if has("glossary", "definition", "def", "meaning", "back", "verso"): return "{glossary}"
+        if has("source", "misc", "notes"): return "{source}"
+        if has("expression", "word", "vocab", "term", "front", "recto", "target", "kanji"): return "{expression}"
+        return ""
+    return {f: guess(f) for f in field_names}
 
 
 def enqueue(card):

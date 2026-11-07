@@ -124,6 +124,8 @@ async function route() {
     if (page === "podcast") await podcastPage(Number(id));
     else if (page === "episode") await playerPage(id);
     else if (page === "settings") await settingsPage();
+    else if (page === "anki") await ankiPage();
+    else if (page === "anki-format" && id in FORMAT_NAMES) await ankiFormatPage(id);
     else await libraryPage();
   } catch (e) {
     view.replaceChildren(h("div", { class: "page" }, h("p", { class: "empty" }, `Could not load: ${e.message}`)));
@@ -664,29 +666,136 @@ $("#sheet-backdrop").addEventListener("click", () => closeSheet());
 })();
 
 // ---------------------------------------------------------------- settings
-// Deck per source, saved on the computer. The suggestions come from Anki when it is open.
-function ankiSettings(prefs) {
-  const decks = h("datalist", { id: "anki-decks" }, prefs.anki_decks.map((d) => h("option", { value: d })));
-  const row = (key, label) => {
-    const input = h("input", { class: "field deck-field", list: "anki-decks", value: prefs[key], autocomplete: "off", "aria-label": label });
-    input.addEventListener("change", async () => {
-      const value = input.value.trim();
-      if (!value) { input.value = prefs[key]; return; }
-      const saved = await api("/api/settings", { method: "PUT", json: { [key]: value } });
-      prefs[key] = saved[key];
-      toast(`${label}: ${saved[key]}`, 1600);
-    });
-    return h("div", { class: "row" }, h("div", { class: "r-main" }, h("div", { class: "r-title" }, label)), input);
+// ---------------------------------------------------------------- Anki settings (like Hoshi Reader)
+const FORMAT_NAMES = { podcast: "Podcasts", youtube: "YouTube videos" };
+let ankiCatalog = null; // decks and note types fetched from Anki, kept for this session
+
+const settingsHeader = (title, back) => h("header", { class: "topbar" },
+  iconBtn("back", "Back", () => (location.hash = back)),
+  h("div", { class: "title-sm" }, h("div", { class: "t1" }, title)),
+  h("span", { style: "width:40px" }));
+const navRow = (label, sub, hash) => h("button", { class: "row nav-row", onclick: () => (location.hash = hash) },
+  h("div", { class: "r-main" }, h("div", { class: "r-title" }, label), sub ? h("div", { class: "r-sub" }, sub) : null),
+  h("span", { class: "chev", html: ICON.back }));
+const saveSettings = (values) => api("/api/settings", { method: "PUT", json: values });
+
+async function fetchCatalog() {
+  ankiCatalog = await api("/api/anki/catalog");
+  return ankiCatalog;
+}
+
+async function ankiPage() {
+  document.title = "Anki";
+  let prefs = await api("/api/settings");
+  const row = (label, control, sub) => h("div", { class: "row" },
+    h("div", { class: "r-main" }, h("div", { class: "r-title" }, label), sub ? h("div", { class: "r-sub" }, sub) : null), control);
+
+  const url = h("input", { class: "field setting-field", type: "url", value: prefs.anki_url, autocomplete: "off", "aria-label": "AnkiConnect address" });
+  const key = h("input", { class: "field setting-field", type: "password", autocomplete: "off", "aria-label": "API key", placeholder: prefs.anki_key ? "Saved" : "None" });
+  const fetchBtn = h("button", { class: "row link-row", onclick: async () => {
+    const r = await api("/api/anki/check", { json: { url: url.value.trim(), ...(key.value ? { key: key.value } : {}) } });
+    if (!r.ok) return toast(`Could not connect to Anki: ${r.error}`, 4000);
+    prefs = await saveSettings({ anki_url: url.value.trim(), ...(key.value ? { anki_key: key.value } : {}) });
+    key.value = ""; key.placeholder = prefs.anki_key ? "Saved" : "None";
+    const c = await fetchCatalog();
+    toast(`Connected: ${c.decks.length} decks, ${c.models.length} note types`, 2500);
+  } }, "Fetch decks and models from Anki");
+
+  const tags = h("input", { class: "field setting-field", value: prefs.anki_tags, placeholder: "Separated by spaces", autocomplete: "off", "aria-label": "Tags" });
+  tags.addEventListener("change", async () => { prefs = await saveSettings({ anki_tags: tags.value.trim() || " " }); toast("Tags saved", 1400); });
+  const dup = h("input", { type: "checkbox", "aria-label": "Allow duplicates", checked: prefs.anki_allow_duplicates });
+  dup.addEventListener("change", async () => { prefs = await saveSettings({ anki_allow_duplicates: dup.checked }); });
+
+  view.append(settingsHeader("Anki", "#/settings"), h("div", { class: "page" },
+    h("div", { class: "section-title" }, "Connection"),
+    h("div", { class: "list" },
+      row("AnkiConnect address", url),
+      row("API key", key, "Only if you set one in AnkiConnect"),
+      fetchBtn),
+    h("p", { class: "hint" }, "Anki must be open on the computer, with the AnkiConnect add-on."),
+    h("div", { class: "section-title" }, "Formats"),
+    h("div", { class: "list" }, ...Object.entries(FORMAT_NAMES).map(([id, name]) => {
+      const f = prefs.anki_formats[id];
+      return navRow(name, `${f.deck} · ${f.model}`, `#/anki-format/${id}`);
+    })),
+    h("p", { class: "hint" }, "Cards from podcasts and from YouTube videos can go to different decks, with different note types."),
+    h("div", { class: "section-title" }, "Settings"),
+    h("div", { class: "list" },
+      row("Allow duplicates", h("label", { class: "switch" }, dup)),
+      row("Tags", tags))));
+}
+
+async function ankiFormatPage(id) {
+  const name = FORMAT_NAMES[id];
+  document.title = name;
+  const prefs = await api("/api/settings");
+  const markers = prefs.anki_markers;
+  const fmt = prefs.anki_formats[id];
+  const catalog = ankiCatalog || await fetchCatalog().catch(() => null);
+  if (catalog) {
+    // Show every field of the note type, in Anki's order, keeping what was already set.
+    const { fields } = await api(`/api/anki/fields?model=${encodeURIComponent(fmt.model)}`).catch(() => ({}));
+    if (fields) fmt.fields = Object.fromEntries(Object.keys(fields).map((f) => [f, fmt.fields[f] ?? ""]));
+  }
+  const save = async () => saveSettings({ anki_formats: { ...prefs.anki_formats, [id]: fmt } });
+
+  const select = (current, options, label, onchange) => {
+    const el = h("select", { class: "field setting-field", "aria-label": label },
+      ...[...new Set([current, ...options])].map((o) => h("option", { value: o, selected: o === current }, o)));
+    el.addEventListener("change", () => onchange(el.value));
+    return el;
   };
-  return h("div", { class: "list" },
-    row("anki_deck_podcast", "Deck for podcasts"),
-    row("anki_deck_youtube", "Deck for YouTube videos"),
-    decks);
+  const row = (label, control) => h("div", { class: "row" }, h("div", { class: "r-main" }, h("div", { class: "r-title" }, label)), control);
+
+  // One row per field: its name above, its content below, chosen from the markers or typed.
+  const CUSTOM = "__custom";
+  const fieldsBox = h("div", { class: "list" });
+  const renderFields = () => fieldsBox.replaceChildren(...Object.entries(fmt.fields).map(([field, template]) => {
+    const isMarker = template === "" || (/^\{[a-z-]+\}$/.test(template) && template.slice(1, -1) in markers);
+    const custom = h("input", { class: "field", value: isMarker ? "" : template, placeholder: "Text", autocomplete: "off", hidden: isMarker, "aria-label": `${field} text` });
+    const pick = h("select", { class: "field-pick", "aria-label": field },
+      h("option", { value: "", selected: template === "" }, "Empty"),
+      ...Object.entries(markers).map(([m, d]) => h("option", { value: `{${m}}`, selected: template === `{${m}}` }, `{${m}}`)),
+      h("option", { value: CUSTOM, selected: !isMarker }, "Custom text…"));
+    const hint = h("div", { class: "field-hint" }, isMarker && template ? markers[template.slice(1, -1)] : "");
+    pick.addEventListener("change", async () => {
+      custom.hidden = pick.value !== CUSTOM;
+      if (pick.value === CUSTOM) { custom.focus(); return; }
+      fmt.fields[field] = pick.value;
+      hint.textContent = pick.value ? markers[pick.value.slice(1, -1)] : "";
+      await save();
+    });
+    custom.addEventListener("change", async () => { fmt.fields[field] = custom.value; await save(); });
+    return h("div", { class: "row field-row" },
+      h("div", { class: "field-name" }, field), h("div", { class: "field-value" }, pick), hint, custom);
+  }));
+
+  const deck = select(fmt.deck, catalog?.decks || [], "Deck", async (v) => { fmt.deck = v; await save(); toast(`Deck: ${v}`, 1400); });
+  const model = select(fmt.model, catalog?.models || [], "Note type", async (v) => {
+    const { fields } = await api(`/api/anki/fields?model=${encodeURIComponent(v)}`);
+    fmt.model = v; fmt.fields = fields;
+    await save(); renderFields();
+    toast("Fields filled in automatically: check them below", 2500);
+  });
+  const newDeck = h("button", { class: "row link-row", onclick: async () => {
+    const v = prompt("Name of the new deck (it will be created with your first card)");
+    if (!v?.trim()) return;
+    fmt.deck = v.trim(); deck.prepend(h("option", { value: fmt.deck }, fmt.deck)); deck.value = fmt.deck;
+    await save();
+  } }, "New deck…");
+  renderFields();
+
+  view.append(settingsHeader(name, "#/anki"), h("div", { class: "page" },
+    h("div", { class: "section-title" }, "Config"),
+    h("div", { class: "list" }, row("Deck", deck), row("Note type", model), newDeck),
+    catalog ? null : h("p", { class: "hint" }, "Anki is not reachable: open it on the computer to choose other decks and note types."),
+    h("div", { class: "section-title" }, "Fields"),
+    fieldsBox));
 }
 
 async function settingsPage() {
   document.title = "Settings";
-  const [list, st, prefs] = await Promise.all([loadDictionaries(), api("/api/status"), api("/api/settings")]);
+  const [list, st] = await Promise.all([loadDictionaries(), api("/api/status")]);
   let order = list.map((d) => ({ ...d }));
   const box = h("div", { class: "list" });
 
@@ -749,8 +858,7 @@ async function settingsPage() {
       h("p", { class: "hint" }, "Definitions are shown in this order. Supported format: Yomitan vocabulary dictionaries (.zip)."),
       importBtn, file, importMsg,
       h("div", { class: "section-title" }, "Anki"),
-      ankiSettings(prefs),
-      h("p", { class: "hint" }, "Choose an existing deck or type a new name: it will be created with your first card."),
+      h("div", { class: "list" }, navRow("Anki", "Connection, decks, note types and fields", "#/anki")),
       h("div", { class: "section-title" }, "Status"),
       h("div", { class: "list" },
         h("div", { class: "row" }, h("div", { class: "r-main" }, h("div", { class: "r-title" }, "Transcription (GPU)"), h("div", { class: "r-sub" }, st.worker ? "In use" : "Idle"))),
