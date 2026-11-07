@@ -309,3 +309,28 @@ button.yt-channel { font-size: 13px; color: var(--fg-2); text-align: left; max-w
 .seg.active .seg-tr-btn, .seg-tr-btn.on { opacity: 1; }
 .seg-tr-btn.on { color: var(--accent); background: var(--accent-soft); }
 .seg-tr { margin-top: 6px; font-size: 15px; line-height: 1.5; color: var(--fg-2); }
+
+/* ---------- stats ---------- */
+.st-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.st-tile, .st-card { background: var(--surface); border-radius: var(--radius); padding: 14px; }
+.st-tiles .st-tile:last-child { grid-column: 1 / -1; }
+.st-label { font-size: 12px; color: var(--fg-3); text-transform: uppercase; letter-spacing: .05em; }
+.st-value { font-size: 28px; font-weight: 750; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.st-sub { font-size: 12px; color: var(--fg-3); margin-top: 3px; }
+.st-card { margin-bottom: 12px; }
+.st-card-head { display: flex; justify-content: space-between; align-items: baseline; }
+.st-card-title { font-size: 15px; font-weight: 700; margin-bottom: 10px; }
+.st-axis { font-size: 12px; color: var(--fg-3); }
+.st-bars { height: 140px; display: flex; align-items: flex-end; gap: 2px; border-bottom: 1px solid var(--line); }
+.st-bar { flex: 1; height: 100%; display: flex; align-items: flex-end; padding: 0; min-width: 0; }
+.st-fill { width: 100%; background: var(--accent); border-radius: 4px 4px 0 0; opacity: .75; }
+.st-bar.today .st-fill, .st-bar.sel .st-fill { opacity: 1; }
+.st-bar.sel .st-fill { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--accent); }
+.st-xlabels { display: flex; justify-content: space-between; font-size: 11px; color: var(--fg-3); margin-top: 4px; }
+.st-tip { margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--fg-2); min-height: 1.4em; }
+.st-row3 { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; }
+.st-num { font-size: 24px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.st-top { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 0; border-top: 1px solid var(--line); }
+.st-top-main { flex: 1; min-width: 0; }
+.st-top-title { font-size: 14px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-top-time { font-size: 14px; font-weight: 700; color: var(--fg-2); font-variant-numeric: tabular-nums; }

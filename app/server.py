@@ -14,7 +14,7 @@ from fastapi import FastAPI, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import anki, db, dictionary, feeds
+from . import anki, db, dictionary, feeds, stats
 from .db import AUDIO_DIR, DATA, DICT_DB_PATH, DICT_ZIP_DIR, ROOT, TRANSCRIPT_DIR, connect
 
 log = logging.getLogger("server")
@@ -226,7 +226,23 @@ def audio(eid: str):
 @app.get("/api/lookup")
 def lookup(q: str):
     length, entries = dictionary.lookup(q)
+    if entries:
+        stats.add_lookup(q[:length] if length else entries[0].get("expression", ""))
     return {"length": length, "entries": entries}
+
+
+# ---------- immersion stats ----------
+
+@app.post("/api/stats/listen")
+async def stats_listen(request: Request):
+    body = await request.json()
+    stats.add_listening(str(body.get("episode_id", "")), body.get("seconds", 0))
+    return {"ok": True}
+
+
+@app.get("/api/stats")
+def stats_summary():
+    return stats.summary()
 
 
 @app.get("/api/dictionaries")

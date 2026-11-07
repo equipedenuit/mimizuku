@@ -29,6 +29,14 @@ CREATE TABLE IF NOT EXISTS episodes (
     queued_at REAL, transcribed_at REAL
 );
 CREATE INDEX IF NOT EXISTS episodes_podcast ON episodes(podcast_id, pub_date DESC);
+CREATE TABLE IF NOT EXISTS activity (
+    day TEXT NOT NULL, episode_id TEXT NOT NULL,   -- immersion time per local day and episode
+    seconds REAL NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, episode_id)
+);
+CREATE TABLE IF NOT EXISTS lookups (
+    ts REAL NOT NULL, day TEXT NOT NULL, word TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS translations (
     episode_id TEXT NOT NULL, seg_index INTEGER NOT NULL, lang TEXT NOT NULL,
     text TEXT NOT NULL,

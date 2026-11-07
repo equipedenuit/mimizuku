@@ -56,6 +56,7 @@ const store = {
 const ICON = {
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
   translate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h9M8.5 3v2M6 5c.6 3 2.6 5.6 5.5 7M11 5c-.8 3.6-3.5 6.6-7 8"/><path d="M13 21l4-9 4 9M14.5 18h5"/></svg>',
+  stats: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>',
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
@@ -135,6 +136,7 @@ async function route() {
     else if (page === "settings") await settingsPage();
     else if (page === "anki") await ankiPage();
     else if (page === "yt") await ytSearchPage();
+    else if (page === "stats") await statsPage();
     else if (page === "yt-channel") await ytChannelPage(id);
     else if (page === "anki-format" && id in FORMAT_NAMES) await ankiFormatPage(id);
     else await libraryPage();
@@ -205,6 +207,7 @@ async function libraryPage() {
   view.append(
     h("header", { class: "topbar" },
       h("h1", {}, "Library"),
+      iconBtn("stats", "Stats", () => (location.hash = "#/stats")),
       iconBtn("search", "Search YouTube", () => (location.hash = "#/yt")),
       iconBtn("plus", "Add a podcast or video", () => { form.hidden = !form.hidden; if (!form.hidden) input.focus(); }),
       iconBtn("gear", "Settings", () => (location.hash = "#/settings"))),
@@ -414,6 +417,37 @@ async function playerPage(eid) {
     if (Date.now() - lastSave > 5000) { lastSave = Date.now(); store.set(posKey, audio.currentTime); }
     update();
   };
+  // --- immersion time (Stats): real time spent playing, counted from media progress so that seeks
+  // don't count, and time with the screen locked is caught up when the app wakes again.
+  const track = { wall: null, media: 0, pending: 0 };
+  const trackFlush = () => {
+    while (track.pending >= 1) {
+      const seconds = Math.min(track.pending, 120);
+      track.pending -= seconds;
+      fetch("/api/stats/listen", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ episode_id: eid, seconds }) }).catch(() => {});
+    }
+  };
+  const trackTick = (stopping = false) => {
+    const now = Date.now() / 1000, t = audio.currentTime;
+    if (track.wall !== null) {
+      const wall = now - track.wall, media = (t - track.media) / (audio.playbackRate || 1);
+      if (media > 0 && media <= wall + 2) track.pending += Math.min(wall, media);
+    }
+    track.wall = stopping || audio.paused ? null : now;
+    track.media = t;
+    if (stopping || track.pending >= 30) trackFlush();
+  };
+  const onTrackPlay = () => { track.wall = Date.now() / 1000; track.media = audio.currentTime; };
+  const onTrackPause = () => trackTick(true);
+  const onTrackTime = () => { if (!audio.paused) trackTick(); };
+  const onHidden = () => { if (document.visibilityState === "hidden") { if (!audio.paused) trackTick(); trackFlush(); } };
+  audio.addEventListener("play", onTrackPlay);
+  audio.addEventListener("pause", onTrackPause);
+  audio.addEventListener("timeupdate", onTrackTime);
+  document.addEventListener("visibilitychange", onHidden);
+  if (!audio.paused) onTrackPlay();
+
   audio.addEventListener("play", onPlayState);
   audio.addEventListener("pause", onPlayState);
   audio.addEventListener("loadedmetadata", onMeta);
@@ -473,6 +507,11 @@ async function playerPage(eid) {
     audio.removeEventListener("pause", onPlayState);
     audio.removeEventListener("loadedmetadata", onMeta);
     audio.removeEventListener("timeupdate", onTime);
+    trackTick(true);
+    audio.removeEventListener("play", onTrackPlay);
+    audio.removeEventListener("pause", onTrackPause);
+    audio.removeEventListener("timeupdate", onTrackTime);
+    document.removeEventListener("visibilitychange", onHidden);
     clearTimeout(player.pollTimer);
     CSS.highlights?.delete("lookup");
   };
@@ -1116,6 +1155,66 @@ function translationSettings(prefs) {
   return h("div", {},
     h("div", { class: "list" }, row("Translate into", lang), row("Model", model, "Any OpenRouter model")),
     h("p", { class: "hint" }, "Tap the translate icon on a line of a transcript. Uses your OpenRouter key; a line costs a tiny fraction of a cent."));
+}
+
+// ---------------------------------------------------------------- immersion stats
+const fmtSpan = (sec) => {
+  const m = Math.round(sec / 60);
+  return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
+};
+
+async function statsPage() {
+  document.title = "Stats";
+  const st = await api("/api/stats");
+  const tile = (label, value, sub) => h("div", { class: "st-tile" },
+    h("div", { class: "st-label" }, label), h("div", { class: "st-value" }, value), sub ? h("div", { class: "st-sub" }, sub) : null);
+  const split = (k) => [st.video_time[k] >= 60 ? `Videos ${fmtSpan(st.video_time[k])}` : "",
+    st.time[k] - st.video_time[k] >= 60 ? `Podcasts ${fmtSpan(st.time[k] - st.video_time[k])}` : ""].filter(Boolean).join(" · ");
+
+  // Last 30 days: one bar per day, height = immersion time. Tap a bar to read its value.
+  const max = Math.max(60, ...st.days.map((d) => d.seconds));
+  const tip = h("div", { class: "st-tip" }, "Tap a bar");
+  const dayName = (iso) => new Date(iso + "T12:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  const bars = h("div", { class: "st-bars", role: "img", "aria-label": "Immersion time, last 30 days" }, ...st.days.map((d, i) => {
+    const pct = d.seconds ? Math.max(3, (d.seconds / max) * 100) : 0;
+    const bar = h("button", { class: "st-bar" + (i === st.days.length - 1 ? " today" : ""), "aria-label": `${dayName(d.day)}: ${fmtSpan(d.seconds)}`,
+      onclick: () => {
+        bars.querySelectorAll(".st-bar.sel").forEach((b) => b.classList.remove("sel"));
+        bar.classList.add("sel");
+        tip.textContent = `${dayName(d.day)} · ${fmtSpan(d.seconds)}` + (d.video ? ` (videos ${fmtSpan(d.video)})` : "");
+      } }, h("span", { class: "st-fill", style: `height:${pct}%` }));
+    return bar;
+  }));
+  const chart = h("div", { class: "st-card" },
+    h("div", { class: "st-card-head" }, h("div", { class: "st-card-title" }, "Last 30 days"), h("div", { class: "st-axis" }, `max ${fmtSpan(max)}`)),
+    bars,
+    h("div", { class: "st-xlabels" }, h("span", {}, dayName(st.days[0].day)), h("span", {}, "Today")),
+    tip);
+
+  const counts = (title, o, extra) => h("div", { class: "st-card" },
+    h("div", { class: "st-card-title" }, title),
+    h("div", { class: "st-row3" }, ...[["Today", o.today], ["This week", o.week], ["Total", o.total]].map(([l, v]) =>
+      h("div", {}, h("div", { class: "st-num" }, String(v ?? 0)), h("div", { class: "st-label" }, l)))),
+    extra ? h("div", { class: "st-sub" }, extra) : null);
+
+  const top = st.top_week.length ? h("div", { class: "st-card" },
+    h("div", { class: "st-card-title" }, "Most played this week"),
+    ...st.top_week.map((t) => h("button", { class: "st-top", onclick: () => (location.hash = `#/episode/${t.id}`) },
+      h("div", { class: "st-top-main" }, h("div", { class: "st-top-title" }, t.title), h("div", { class: "st-sub" }, t.show)),
+      h("div", { class: "st-top-time" }, fmtSpan(t.s))))) : null;
+
+  view.append(settingsHeader("Stats", "#/"), h("div", { class: "page st-page" },
+    h("div", { class: "st-tiles" },
+      tile("Today", fmtSpan(st.time.today), split("today")),
+      tile("Streak", `${st.streak} ${st.streak === 1 ? "day" : "days"}`, "Days in a row with at least 1 minute"),
+      tile("This week", fmtSpan(st.time.week), split("week")),
+      tile("This month", fmtSpan(st.time.month), split("month")),
+      tile("Total", fmtSpan(st.time.total), split("total"))),
+    chart,
+    counts("Dictionary lookups", { today: st.lookups.today.n, week: st.lookups.week.n, total: st.lookups.total.n },
+      `${st.lookups.total.u} different words looked up in total`),
+    counts("Anki cards made in Mimizuku", st.cards),
+    top));
 }
 
 async function settingsPage() {

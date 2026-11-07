@@ -15,6 +15,7 @@ Mimizuku runs on your own computer: your graphics card turns the audio into text
 - **Player**: the transcript scrolls with the audio and highlights each word as it is spoken. Jump between sentences, loop a sentence, change the speed.
 - **Translations on demand**: tap the translate icon on any line to see it in your language (with the neighbouring lines as context). Uses an OpenRouter key; a line costs a tiny fraction of a cent. Choose the language in **Settings → Translation**.
 - **Dictionary**: tap a word to see its definition. Conjugated forms are recognized (見放してない → 見放す). Works with any Yomitan dictionary. Words you already have in Anki, in any deck, are marked. Tap a word inside a definition to look it up too, then go back.
+- **Immersion stats**: time spent listening and watching per day, week and month, your streak, a 30-day chart, dictionary lookups and Anki cards (the 📊 button).
 - **Anki**: one tap creates a card with the word, the sentence, the sentence audio, the word's pronunciation and the definitions. Cards from videos also get a picture of the scene.
 
 ## Requirements
