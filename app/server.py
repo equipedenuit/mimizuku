@@ -298,7 +298,8 @@ def _public_settings():
     s = db.get_settings()
     s["anki_formats"] = json.loads(s["anki_formats"])
     s["anki_allow_duplicates"] = s["anki_allow_duplicates"] == "1"
-    s["anki_key"] = "set" if s["anki_key"] else ""  # never send the key back to the browser
+    s["anki_key"] = "set" if s["anki_key"] else ""  # never send the keys back to the browser
+    s["openrouter_key"] = "set" if s["openrouter_key"] else ""
     return s
 
 
@@ -317,7 +318,7 @@ async def put_settings(request: Request):
             values[k] = json.dumps(v, ensure_ascii=False)
         elif k == "anki_allow_duplicates":
             values[k] = "1" if v else "0"
-        elif k == "anki_key":
+        elif k in ("anki_key", "openrouter_key"):
             values[k] = str(v).strip()  # may be empty: removes the key
         elif str(v).strip():
             values[k] = str(v).strip()

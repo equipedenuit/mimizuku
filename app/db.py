@@ -90,7 +90,9 @@ SETTING_DEFAULTS = {
     "anki_formats": json.dumps(DEFAULT_ANKI_FORMATS, ensure_ascii=False),
     "anki_tags": "Mimizuku",
     "anki_allow_duplicates": "0",
-    "dict_colors": "{}",                   # {dictionary title: badge colour}, kept when the order changes
+    "dict_colors": "{}",
+    "transcription_engine": "whisper",     # "whisper" (local GPU) or "mai" (MAI-Transcribe-2 online)
+    "openrouter_key": "",                  # OpenRouter API key for the "mai" engine                   # {dictionary title: badge colour}, kept when the order changes
 }
 
 # Badge colours for dictionaries: muted, far apart in hue, readable with white text.

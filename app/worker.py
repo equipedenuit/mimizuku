@@ -16,6 +16,7 @@ import urllib.request
 
 from pathlib import Path
 
+from . import db
 from .db import AUDIO_DIR, DATA, TRANSCRIPT_DIR, connect
 
 MODEL = "large-v3"
@@ -101,6 +102,8 @@ class Transcriber:
         return self.model
 
     def transcribe(self, ep, audio_path):
+        if db.get_settings()["transcription_engine"] == "mai":
+            return self.transcribe_mai(ep, audio_path)
         model = self.load()
         last = [0.0]
 
@@ -131,6 +134,28 @@ class Transcriber:
         tmp.write_text(json.dumps({"model": MODEL, "segments": segments}, ensure_ascii=False))
         tmp.replace(out)
         return len(segments)
+
+
+def _transcribe_mai(self, ep, audio_path):
+    """Online engine: no GPU, the transcript comes back with per-character timestamps."""
+    from . import mai
+    set_status(ep["id"], "transcribing", progress=0.5)
+    segments, cost = mai.transcribe(audio_path, db.get_settings()["openrouter_key"], ep.get("duration"))
+    if not segments:
+        raise RuntimeError("MAI-Transcribe returned no text")
+    log.info("%s: MAI-Transcribe, cost $%s", ep["title"], cost)
+    _write_transcript(ep, mai.MODEL, segments)
+    return len(segments)
+
+
+def _write_transcript(ep, model, segments):
+    out = TRANSCRIPT_DIR / f"{ep['id']}.json"
+    tmp = out.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"model": model, "segments": segments}, ensure_ascii=False))
+    tmp.replace(out)
+
+
+Transcriber.transcribe_mai = _transcribe_mai
 
 
 def main():

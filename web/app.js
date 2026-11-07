@@ -928,9 +928,36 @@ async function ankiFormatPage(id) {
     fieldsBox));
 }
 
+// Transcription engine: Whisper on this computer (free) or MAI-Transcribe-2 online (OpenRouter).
+function transcriptionSettings(prefs) {
+  const engine = h("select", { class: "field setting-field", "aria-label": "Engine" },
+    h("option", { value: "whisper", selected: prefs.transcription_engine === "whisper" }, "Whisper (this computer)"),
+    h("option", { value: "mai", selected: prefs.transcription_engine === "mai" }, "MAI-Transcribe-2 (online)"));
+  const key = h("input", { class: "field setting-field", type: "password", autocomplete: "off", "aria-label": "OpenRouter API key",
+    placeholder: prefs.openrouter_key ? "Saved" : "Needed for MAI" });
+  const keyRow = h("div", { class: "row", hidden: engine.value !== "mai" },
+    h("div", { class: "r-main" }, h("div", { class: "r-title" }, "OpenRouter API key"), h("div", { class: "r-sub" }, "openrouter.ai → Settings → Keys")), key);
+  engine.addEventListener("change", async () => {
+    await api("/api/settings", { method: "PUT", json: { transcription_engine: engine.value } });
+    keyRow.hidden = engine.value !== "mai";
+    toast(engine.value === "mai" ? "New transcriptions will use MAI-Transcribe-2" : "New transcriptions will use Whisper", 2200);
+  });
+  key.addEventListener("change", async () => {
+    if (!key.value.trim()) return;
+    await api("/api/settings", { method: "PUT", json: { openrouter_key: key.value.trim() } });
+    key.value = ""; key.placeholder = "Saved"; toast("Key saved on the computer", 1600);
+  });
+  return h("div", {},
+    h("div", { class: "list" },
+      h("div", { class: "row" }, h("div", { class: "r-main" }, h("div", { class: "r-title" }, "Engine")), engine),
+      keyRow),
+    h("p", { class: "hint" }, "Whisper runs on your graphics card for free. MAI-Transcribe-2 is more accurate on hard speech and takes a few seconds, " +
+      "but the audio is sent to Microsoft through OpenRouter and costs about $0.10 per hour of audio."));
+}
+
 async function settingsPage() {
   document.title = "Settings";
-  const [list, st] = await Promise.all([loadDictionaries(), api("/api/status")]);
+  const [list, st, prefs] = await Promise.all([loadDictionaries(), api("/api/status"), api("/api/settings")]);
   let order = list.map((d) => ({ ...d }));
   const box = h("div", { class: "list" });
 
@@ -992,6 +1019,8 @@ async function settingsPage() {
       box,
       h("p", { class: "hint" }, "Definitions are shown in this order. Supported format: Yomitan vocabulary dictionaries (.zip)."),
       importBtn, file, importMsg,
+      h("div", { class: "section-title" }, "Transcription"),
+      transcriptionSettings(prefs),
       h("div", { class: "section-title" }, "Anki"),
       h("div", { class: "list" }, navRow("Anki", "Connection, decks, note types and fields", "#/anki")),
       h("div", { class: "section-title" }, "Status"),
