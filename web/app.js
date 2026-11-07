@@ -162,11 +162,41 @@ async function libraryPage() {
     },
   }, input, addBtn);
 
-  const grid = h("div", { class: "podcast-grid" }, podcasts.map((p) =>
-    h("button", { class: "podcast-card", onclick: () => (location.hash = `#/podcast/${p.id}`) },
-      p.image ? h("img", { src: p.image, alt: "", loading: "lazy" }) : h("div", { class: "cover-ph" }),
-      h("div", { class: "pc-title" }, p.title || "Sans titre"),
-      h("div", { class: "pc-meta" }, `${p.transcribed || 0} transcribed · ${p.episodes} ${p.episodes === 1 ? "episode" : "episodes"}`))));
+  // Podcasts and YouTube lists (single videos and playlists) are shown on two tabs, sorted as chosen.
+  const isVideo = (p) => (p.feed_url || "").startsWith("youtube:");
+  const channel = (p) => (isVideo(p) && p.feed_url !== "youtube:videos" ? p.author : "") || "";
+  const SORTS = {
+    added: ["Recently added", (a, b) => b.id - a.id],
+    name: ["Name", (a, b) => (a.title || "").localeCompare(b.title || "", "ja")],
+    channel: ["Channel", (a, b) => channel(a).localeCompare(channel(b), "ja") || (a.title || "").localeCompare(b.title || "", "ja")],
+    progress: ["Most transcribed", (a, b) => (b.transcribed || 0) - (a.transcribed || 0) || b.id - a.id],
+  };
+  const counts = { podcasts: podcasts.filter((p) => !isVideo(p)).length, videos: podcasts.filter(isVideo).length };
+  let tab = store.get("libTab", counts.podcasts || !counts.videos ? "podcasts" : "videos");
+  let sort = store.get("libSort", "added");
+  if (!SORTS[sort]) sort = "added";
+
+  const grid = h("div", { class: "podcast-grid" });
+  const renderGrid = () => {
+    const shown = podcasts.filter((p) => (tab === "videos") === isVideo(p)).sort(SORTS[sort][1]);
+    grid.replaceChildren(...shown.map((p) =>
+      h("button", { class: "podcast-card", onclick: () => (location.hash = `#/podcast/${p.id}`) },
+        p.image ? h("img", { src: p.image, alt: "", loading: "lazy" }) : h("div", { class: "cover-ph" }),
+        h("div", { class: "pc-title" }, p.title || "Untitled"),
+        channel(p) ? h("div", { class: "pc-channel" }, channel(p)) : null,
+        h("div", { class: "pc-meta" }, `${p.transcribed || 0} transcribed · ${p.episodes} ${p.episodes === 1 ? (isVideo(p) ? "video" : "episode") : (isVideo(p) ? "videos" : "episodes")}`))));
+    if (!shown.length) grid.append(h("p", { class: "empty grid-empty" }, tab === "videos" ? "No videos yet. Add a YouTube video or playlist with +." : "No podcasts yet. Add one with +."));
+  };
+  const tabBtn = (id, label) => h("button", { class: tab === id ? "on" : "", onclick: (e) => {
+    tab = id; store.set("libTab", id);
+    e.currentTarget.parentElement.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === e.currentTarget));
+    renderGrid();
+  } }, label, h("span", { class: "seg-count" }, String(counts[id])));
+  const sortSelect = h("select", { class: "field sort-select", "aria-label": "Sort" },
+    ...Object.entries(SORTS).map(([id, [label]]) => h("option", { value: id, selected: id === sort }, label)));
+  sortSelect.addEventListener("change", () => { sort = sortSelect.value; store.set("libSort", sort); renderGrid(); });
+  const bar = h("div", { class: "lib-bar" }, h("div", { class: "seg" }, tabBtn("podcasts", "Podcasts"), tabBtn("videos", "Videos")), sortSelect);
+  renderGrid();
 
   view.append(
     h("header", { class: "topbar" },
@@ -174,7 +204,7 @@ async function libraryPage() {
       iconBtn("plus", "Add a podcast or video", () => { form.hidden = !form.hidden; if (!form.hidden) input.focus(); }),
       iconBtn("gear", "Settings", () => (location.hash = "#/settings"))),
     h("div", { class: "page" }, form,
-      podcasts.length ? grid : h("p", { class: "empty" }, "Add a podcast (Spotify, Apple Podcasts or RSS link), a YouTube video or a whole YouTube playlist.")));
+      podcasts.length ? [bar, grid] : h("p", { class: "empty" }, "Add a podcast (Spotify, Apple Podcasts or RSS link), a YouTube video or a whole YouTube playlist.")));
 }
 
 // ---------------------------------------------------------------- podcast page
