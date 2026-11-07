@@ -143,7 +143,7 @@ def episode(eid: str):
 def transcript(eid: str):
     path = TRANSCRIPT_DIR / f"{eid}.json"
     if not path.exists():
-        raise HTTPException(404, "pas encore transcrit")
+        raise HTTPException(404, "not transcribed yet")
     return FileResponse(path, media_type="application/json")
 
 
@@ -203,22 +203,22 @@ _import_state = {"running": False, "message": ""}
 @app.post("/api/dictionaries/import")
 async def import_dictionary(file: UploadFile):
     if _import_state["running"]:
-        raise HTTPException(409, "un import est déjà en cours")
+        raise HTTPException(409, "an import is already running")
     name = Path(file.filename or "dictionary.zip").name
     if not name.lower().endswith(".zip"):
-        raise HTTPException(400, "il faut un fichier .zip de dictionnaire Yomitan")
+        raise HTTPException(400, "please choose a Yomitan dictionary .zip file")
     dest = DICT_ZIP_DIR / name
     with open(dest, "wb") as f:
         shutil.copyfileobj(file.file, f)
 
     def run():
-        _import_state.update(running=True, message=f"Import de {name}…")
+        _import_state.update(running=True, message=f"Importing {name}…")
         try:
             title, count = dictionary.import_one(dest)
-            _import_state["message"] = f"{title} : {count} entrées importées"
+            _import_state["message"] = f"{title}: {count:,} entries imported"
         except Exception as e:
             dest.unlink(missing_ok=True)
-            _import_state["message"] = f"Échec de l'import : {e}"
+            _import_state["message"] = f"Import failed: {e}"
         finally:
             _import_state["running"] = False
     threading.Thread(target=run, daemon=True).start()
@@ -252,7 +252,7 @@ async def add_card(request: Request):
     card = await request.json()
     required = ("episode_id", "start", "end", "expression", "reading", "sentence_html", "glossary_html")
     if any(k not in card for k in required):
-        raise HTTPException(400, "carte incomplète")
+        raise HTTPException(400, "incomplete card")
     status_, detail = anki.enqueue(card)
     code = 200 if status_ in ("added", "pending") else 502
     return JSONResponse({"status": status_, "detail": detail}, status_code=code)

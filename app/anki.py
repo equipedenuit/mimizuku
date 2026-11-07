@@ -41,7 +41,7 @@ def _clip(episode_id, start, end):
     """MP3 of [start, end] of the episode, with a little padding."""
     src = next(AUDIO_DIR.glob(f"{episode_id}.*"), None)
     if src is None:
-        raise FileNotFoundError("audio de l'épisode introuvable")
+        raise FileNotFoundError("episode audio not found")
     start = max(0.0, start - 0.25)
     out = subprocess.run(
         ["ffmpeg", "-loglevel", "error", "-ss", f"{start:.3f}", "-to", f"{end + 0.35:.3f}", "-i", str(src),
@@ -119,7 +119,7 @@ def _process(qid, card):
     try:
         note_id = send(card)
     except AnkiUnavailable:
-        return "pending", "Anki est fermé : la carte sera ajoutée à sa prochaine ouverture"
+        return "pending", "Anki is closed: the card will be added when it opens"
     except Exception as e:
         with connect() as conn:
             conn.execute("UPDATE anki_queue SET status='error', error=? WHERE id=?", (str(e), qid))

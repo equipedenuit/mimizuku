@@ -27,7 +27,7 @@ async function api(path, opts = {}) {
   }
   const r = await fetch(path, init);
   const body = r.headers.get("content-type")?.includes("json") ? await r.json() : null;
-  if (!r.ok && r.status !== 502) throw new Error(body?.detail || `Erreur ${r.status}`);
+  if (!r.ok && r.status !== 502) throw new Error(body?.detail || `Error ${r.status}`);
   return body;
 }
 
@@ -46,7 +46,7 @@ const fmtTime = (s) => {
   const hh = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = String(s % 60).padStart(2, "0");
   return hh ? `${hh}:${String(mm).padStart(2, "0")}:${ss}` : `${mm}:${ss}`;
 };
-const fmtDate = (ts) => ts ? new Date(ts * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "";
+const fmtDate = (ts) => ts ? new Date(ts * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
 const fmtDur = (s) => s ? `${Math.round(s / 60)} min` : "";
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
@@ -126,7 +126,7 @@ async function route() {
     else if (page === "settings") await settingsPage();
     else await libraryPage();
   } catch (e) {
-    view.replaceChildren(h("div", { class: "page" }, h("p", { class: "empty" }, `Impossible de charger : ${e.message}`)));
+    view.replaceChildren(h("div", { class: "page" }, h("p", { class: "empty" }, `Could not load: ${e.message}`)));
   }
 }
 window.addEventListener("hashchange", route);
@@ -135,8 +135,8 @@ window.addEventListener("hashchange", route);
 async function libraryPage() {
   document.title = "Mimizuku";
   const podcasts = await api("/api/podcasts");
-  const input = h("input", { class: "field", type: "url", placeholder: "Lien Spotify, Apple Podcasts ou RSS", autocomplete: "off" });
-  const addBtn = h("button", { class: "btn", type: "submit" }, "Ajouter");
+  const input = h("input", { class: "field", type: "url", placeholder: "Spotify, Apple Podcasts or RSS link", autocomplete: "off" });
+  const addBtn = h("button", { class: "btn", type: "submit" }, "Add");
   const form = h("form", {
     class: "add-form", hidden: podcasts.length > 0,
     onsubmit: async (e) => {
@@ -148,7 +148,7 @@ async function libraryPage() {
         location.hash = `#/podcast/${id}`;
       } catch (err) {
         toast(err.message, 5000);
-        addBtn.disabled = false; addBtn.textContent = "Ajouter";
+        addBtn.disabled = false; addBtn.textContent = "Add";
       }
     },
   }, input, addBtn);
@@ -157,27 +157,27 @@ async function libraryPage() {
     h("button", { class: "podcast-card", onclick: () => (location.hash = `#/podcast/${p.id}`) },
       p.image ? h("img", { src: p.image, alt: "", loading: "lazy" }) : h("div", { class: "cover-ph" }),
       h("div", { class: "pc-title" }, p.title || "Sans titre"),
-      h("div", { class: "pc-meta" }, `${p.transcribed || 0} transcrit${(p.transcribed || 0) > 1 ? "s" : ""} · ${p.episodes} épisodes`))));
+      h("div", { class: "pc-meta" }, `${p.transcribed || 0} transcribed · ${p.episodes} episodes`))));
 
   view.append(
     h("header", { class: "topbar" },
       h("h1", {}, "Podcasts"),
-      iconBtn("plus", "Ajouter un podcast", () => { form.hidden = !form.hidden; if (!form.hidden) input.focus(); }),
-      iconBtn("gear", "Réglages", () => (location.hash = "#/settings"))),
+      iconBtn("plus", "Add a podcast", () => { form.hidden = !form.hidden; if (!form.hidden) input.focus(); }),
+      iconBtn("gear", "Settings", () => (location.hash = "#/settings"))),
     h("div", { class: "page" }, form,
-      podcasts.length ? grid : h("p", { class: "empty" }, "Ajoute ton premier podcast avec son lien Spotify, Apple Podcasts ou RSS.")));
+      podcasts.length ? grid : h("p", { class: "empty" }, "Add your first podcast with its Spotify, Apple Podcasts or RSS link.")));
 }
 
 // ---------------------------------------------------------------- podcast page
 function statusChip(ep, onTranscribe) {
   const pct = Math.round((ep.progress || 0) * 100);
   switch (ep.status) {
-    case "done": return h("span", { class: "chip done" }, "✓ Transcrit");
-    case "queued": return h("span", { class: "chip busy" }, "En attente");
-    case "downloading": return h("span", { class: "chip busy" }, `Téléch. ${pct} %`);
-    case "transcribing": return h("span", { class: "chip busy" }, `${pct} %`);
-    case "error": return h("button", { class: "chip error", title: ep.error || "", onclick: onTranscribe }, "Réessayer");
-    default: return h("button", { class: "chip", onclick: onTranscribe }, "Transcrire");
+    case "done": return h("span", { class: "chip done" }, "✓ Transcribed");
+    case "queued": return h("span", { class: "chip busy" }, "Queued");
+    case "downloading": return h("span", { class: "chip busy" }, `Downloading ${pct}%`);
+    case "transcribing": return h("span", { class: "chip busy" }, `${pct}%`);
+    case "error": return h("button", { class: "chip error", title: ep.error || "", onclick: onTranscribe }, "Retry");
+    default: return h("button", { class: "chip", onclick: onTranscribe }, "Transcribe");
   }
 }
 
@@ -185,7 +185,7 @@ async function podcastPage(pid) {
   let offset = 0;
   const PAGE = 50;
   const list = h("div");
-  const more = h("button", { class: "btn secondary more", hidden: true }, "Plus d'épisodes");
+  const more = h("button", { class: "btn secondary more", hidden: true }, "More episodes");
   const rows = new Map();
 
   const transcribe = async (ep, e) => {
@@ -220,11 +220,11 @@ async function podcastPage(pid) {
   document.title = p.title;
   view.append(
     h("header", { class: "topbar" },
-      iconBtn("back", "Retour", () => (location.hash = "#/")),
+      iconBtn("back", "Back", () => (location.hash = "#/")),
       h("div", { class: "title-sm" }, h("div", { class: "t1" }, p.title)),
-      iconBtn("refresh", "Actualiser", async () => {
+      iconBtn("refresh", "Refresh", async () => {
         await api(`/api/podcasts/${pid}/refresh`, { method: "POST" });
-        toast("Flux actualisé");
+        toast("Feed refreshed");
         route();
       })),
     h("div", { class: "page" },
@@ -275,16 +275,16 @@ async function playerPage(eid) {
   document.title = ep.title;
 
   const transcript = h("div", { class: "transcript" });
-  const followPill = h("button", { class: "follow-pill", hidden: true, onclick: () => { player.follow = true; followPill.hidden = true; scrollToActive(true); } }, "Revenir à la lecture");
+  const followPill = h("button", { class: "follow-pill", hidden: true, onclick: () => { player.follow = true; followPill.hidden = true; scrollToActive(true); } }, "Back to current line");
   const scrubber = h("input", { class: "scrubber", type: "range", min: 0, max: 1000, value: 0, step: 1, "aria-label": "Position" });
   const tCur = h("span", {}, "0:00"), tDur = h("span", {}, fmtDur(ep.duration) ? fmtTime(ep.duration) : "0:00");
-  const playBtn = iconBtn("play", "Lecture", () => (audio.paused ? audio.play() : audio.pause()), "play-btn");
+  const playBtn = iconBtn("play", "Play", () => (audio.paused ? audio.play() : audio.pause()), "play-btn");
   let speed = store.get("speed", 1);
-  const speedBtn = h("button", { class: "icon-btn speed-btn", "aria-label": "Vitesse" }, `${speed}×`);
-  const loopBtn = iconBtn("loop", "Répéter la phrase", () => {
+  const speedBtn = h("button", { class: "icon-btn speed-btn", "aria-label": "Speed" }, `${speed}×`);
+  const loopBtn = iconBtn("loop", "Loop sentence", () => {
     player.loop = !player.loop;
     loopBtn.classList.toggle("toggle-on", player.loop);
-    toast(player.loop ? "Répétition de la phrase activée" : "Répétition désactivée", 1400);
+    toast(player.loop ? "Sentence loop on" : "Sentence loop off", 1400);
   });
   speedBtn.onclick = () => {
     speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length] ?? 1;
@@ -293,7 +293,7 @@ async function playerPage(eid) {
 
   view.append(h("div", { class: "player" },
     h("header", { class: "topbar" },
-      iconBtn("back", "Retour", () => (location.hash = `#/podcast/${ep.podcast_id}`)),
+      iconBtn("back", "Back", () => (location.hash = `#/podcast/${ep.podcast_id}`)),
       h("div", { class: "title-sm" }, h("div", { class: "t1" }, ep.title), h("div", { class: "t2" }, ep.podcast.title)),
       h("span", { style: "width:40px" })),
     transcript, followPill,
@@ -301,9 +301,9 @@ async function playerPage(eid) {
       scrubber, h("div", { class: "times" }, tCur, tDur),
       h("div", { class: "buttons" },
         speedBtn,
-        iconBtn("prev", "Phrase précédente", () => stepSentence(-1)),
+        iconBtn("prev", "Previous sentence", () => stepSentence(-1)),
         playBtn,
-        iconBtn("next", "Phrase suivante", () => stepSentence(1)),
+        iconBtn("next", "Next sentence", () => stepSentence(1)),
         loopBtn))));
 
   // --- audio
@@ -332,7 +332,7 @@ async function playerPage(eid) {
 
   const onPlayState = () => {
     playBtn.innerHTML = audio.paused ? ICON.play : ICON.pause;
-    playBtn.setAttribute("aria-label", audio.paused ? "Lecture" : "Pause");
+    playBtn.setAttribute("aria-label", audio.paused ? "Play" : "Pause");
     if (!audio.paused) tick(); else { cancelAnimationFrame(player.raf); store.set(posKey, audio.currentTime); }
   };
   const onMeta = () => { tDur.textContent = fmtTime(audio.duration); };
@@ -453,11 +453,11 @@ async function showTranscribePrompt(ep, box, onDone) {
     const pct = Math.round((e.progress || 0) * 100);
     if (e.status === "new" || e.status === "error") {
       body.replaceChildren(
-        h("p", {}, e.status === "error" ? `La transcription a échoué : ${e.error || ""}` : "Cet épisode n'est pas encore transcrit. Tu peux déjà l'écouter."),
-        h("button", { class: "btn", onclick: async () => { await api(`/api/episodes/${ep.id}/transcribe`, { method: "POST" }); poll(); } }, "Transcrire l'épisode"));
+        h("p", {}, e.status === "error" ? `Transcription failed: ${e.error || ""}` : "This episode is not transcribed yet. You can already listen to it."),
+        h("button", { class: "btn", onclick: async () => { await api(`/api/episodes/${ep.id}/transcribe`, { method: "POST" }); poll(); } }, "Transcribe episode"));
     } else {
-      const label = { queued: "En attente du GPU…", downloading: "Téléchargement de l'épisode…", transcribing: "Transcription en cours…" }[e.status] || "";
-      body.replaceChildren(h("div", { class: "progress-ring" }, `${pct} %`), h("p", {}, label));
+      const label = { queued: "Waiting for the GPU…", downloading: "Downloading episode…", transcribing: "Transcribing…" }[e.status] || "";
+      body.replaceChildren(h("div", { class: "progress-ring" }, `${pct}%`), h("p", {}, label));
     }
   };
   const poll = async () => {
@@ -538,10 +538,10 @@ async function renderLookup() {
   const isRoot = sheet.stack.length === 1;
   if (isRoot && sheet.ctx) highlightMatch(sheet.ctx.seg, sheet.ctx.offset, res.length);
   const nav = sheet.stack.length > 1
-    ? h("div", { class: "lookup-nav" }, iconBtn("back", "Retour", () => { sheet.stack.pop(); renderLookup(); }), query)
+    ? h("div", { class: "lookup-nav" }, iconBtn("back", "Back", () => { sheet.stack.pop(); renderLookup(); }), query)
     : null;
   if (!res.entries.length) {
-    bodyEl.replaceChildren(nav || "", h("div", { class: "no-result" }, "Aucun résultat"));
+    bodyEl.replaceChildren(nav || "", h("div", { class: "no-result" }, "No results"));
     return;
   }
   bodyEl.replaceChildren(nav || "", ...res.entries.map((entry) => renderEntry(entry, isRoot ? res.length : 0)));
@@ -587,11 +587,11 @@ async function addCard(entry, btn, matchLength) {
       },
     });
     btn.dataset.state = r.status;
-    btn.textContent = { added: "✓ Ajouté", pending: "⏳ En attente", error: "Erreur" }[r.status] || r.status;
-    if (r.status === "pending") toast("Anki est fermé : la carte sera ajoutée à sa prochaine ouverture", 3500);
-    if (r.status === "error") { toast(String(r.detail).includes("duplicate") ? "Cette carte existe déjà" : `Anki : ${r.detail}`, 4000); btn.disabled = false; }
+    btn.textContent = { added: "✓ Added", pending: "⏳ Queued", error: "Error" }[r.status] || r.status;
+    if (r.status === "pending") toast("Anki is closed: the card will be added when it opens", 3500);
+    if (r.status === "error") { toast(String(r.detail).includes("duplicate") ? "This card already exists" : `Anki: ${r.detail}`, 4000); btn.disabled = false; }
   } catch (e) {
-    btn.dataset.state = "error"; btn.textContent = "Erreur"; btn.disabled = false;
+    btn.dataset.state = "error"; btn.textContent = "Error"; btn.disabled = false;
     toast(e.message, 4000);
   }
 }
@@ -649,7 +649,7 @@ $("#sheet-backdrop").addEventListener("click", () => closeSheet());
 
 // ---------------------------------------------------------------- settings
 async function settingsPage() {
-  document.title = "Réglages";
+  document.title = "Settings";
   const [list, st] = await Promise.all([loadDictionaries(), api("/api/status")]);
   let order = list.map((d) => ({ ...d }));
   const box = h("div", { class: "list" });
@@ -661,18 +661,18 @@ async function settingsPage() {
   const render = () => {
     box.replaceChildren(...order.map((d, i) => {
       let confirmDel = false;
-      const del = iconBtn("trash", "Supprimer", async () => {
-        if (!confirmDel) { confirmDel = true; del.classList.add("toggle-on"); toast("Touche encore pour supprimer définitivement", 2500); return; }
+      const del = iconBtn("trash", "Delete", async () => {
+        if (!confirmDel) { confirmDel = true; del.classList.add("toggle-on"); toast("Tap again to delete permanently", 2500); return; }
         order = (await api(`/api/dictionaries/${d.id}`, { method: "DELETE" })).map((x) => ({ ...x }));
         await loadDictionaries(); render();
       });
-      const sw = h("input", { type: "checkbox", "aria-label": "Activé" });
+      const sw = h("input", { type: "checkbox", "aria-label": "Enabled" });
       sw.checked = !!d.enabled;
       sw.onchange = async () => { d.enabled = sw.checked ? 1 : 0; render(); await save(); };
       return h("div", { class: `row ${d.enabled ? "" : "disabled"}` },
-        h("div", { class: "r-main" }, h("div", { class: "r-title" }, d.title), h("div", { class: "r-sub" }, `${d.entries.toLocaleString("fr-FR")} entrées`)),
-        iconBtn("up", "Monter", async () => { if (!i) return; [order[i - 1], order[i]] = [order[i], order[i - 1]]; render(); await save(); }),
-        iconBtn("down", "Descendre", async () => { if (i === order.length - 1) return; [order[i + 1], order[i]] = [order[i], order[i + 1]]; render(); await save(); }),
+        h("div", { class: "r-main" }, h("div", { class: "r-title" }, d.title), h("div", { class: "r-sub" }, `${d.entries.toLocaleString()} entries`)),
+        iconBtn("up", "Move up", async () => { if (!i) return; [order[i - 1], order[i]] = [order[i], order[i - 1]]; render(); await save(); }),
+        iconBtn("down", "Move down", async () => { if (i === order.length - 1) return; [order[i + 1], order[i]] = [order[i], order[i + 1]]; render(); await save(); }),
         h("label", { class: "switch" }, sw),
         del);
     }));
@@ -680,13 +680,13 @@ async function settingsPage() {
   render();
 
   const file = h("input", { type: "file", accept: ".zip,application/zip", hidden: true });
-  const importBtn = h("button", { class: "btn secondary", onclick: () => file.click() }, "Importer un dictionnaire (.zip)");
+  const importBtn = h("button", { class: "btn secondary", onclick: () => file.click() }, "Import a dictionary (.zip)");
   const importMsg = h("p", { class: "hint" });
   file.onchange = async () => {
     const f = file.files[0];
     if (!f) return;
     importBtn.disabled = true;
-    importMsg.textContent = `Envoi de ${f.name}…`;
+    importMsg.textContent = `Uploading ${f.name}…`;
     const fd = new FormData(); fd.append("file", f);
     try {
       await api("/api/dictionaries/import", { method: "POST", body: fd });
@@ -704,18 +704,18 @@ async function settingsPage() {
 
   view.append(
     h("header", { class: "topbar" },
-      iconBtn("back", "Retour", () => (location.hash = "#/")),
-      h("div", { class: "title-sm" }, h("div", { class: "t1" }, "Réglages")),
+      iconBtn("back", "Back", () => (location.hash = "#/")),
+      h("div", { class: "title-sm" }, h("div", { class: "t1" }, "Settings")),
       h("span", { style: "width:40px" })),
     h("div", { class: "page" },
-      h("div", { class: "section-title" }, "Dictionnaires"),
+      h("div", { class: "section-title" }, "Dictionaries"),
       box,
-      h("p", { class: "hint" }, "L'ordre ici est celui de l'affichage des définitions. Formats acceptés : dictionnaires de vocabulaire Yomitan (.zip)."),
+      h("p", { class: "hint" }, "Definitions are shown in this order. Supported format: Yomitan vocabulary dictionaries (.zip)."),
       importBtn, file, importMsg,
-      h("div", { class: "section-title" }, "État"),
+      h("div", { class: "section-title" }, "Status"),
       h("div", { class: "list" },
-        h("div", { class: "row" }, h("div", { class: "r-main" }, h("div", { class: "r-title" }, "Transcription (GPU)"), h("div", { class: "r-sub" }, st.worker ? "En cours d'utilisation" : "Libre"))),
-        h("div", { class: "row" }, h("div", { class: "r-main" }, h("div", { class: "r-title" }, "Cartes Anki en attente"), h("div", { class: "r-sub" }, st.anki_pending ? `${st.anki_pending} carte(s) : envoyées dès qu'Anki est ouvert sur le PC` : "Aucune"))))));
+        h("div", { class: "row" }, h("div", { class: "r-main" }, h("div", { class: "r-title" }, "Transcription (GPU)"), h("div", { class: "r-sub" }, st.worker ? "In use" : "Idle"))),
+        h("div", { class: "row" }, h("div", { class: "r-main" }, h("div", { class: "r-title" }, "Queued Anki cards"), h("div", { class: "r-sub" }, st.anki_pending ? `${st.anki_pending} card(s), sent as soon as Anki is open on the computer` : "None"))))));
 }
 
 // ---------------------------------------------------------------- boot

@@ -69,7 +69,7 @@ def _insert_zip(conn, zpath):
         index = json.loads(z.read("index.json"))
         title = index["title"]
         if conn.execute("SELECT 1 FROM dictionaries WHERE title=?", (title,)).fetchone():
-            raise ValueError(f"« {title} » est déjà installé")
+            raise ValueError(f"\"{title}\" is already installed")
         styles = z.read("styles.css").decode("utf-8", "replace") if "styles.css" in z.namelist() else ""
         prio = next((p for k, p in DEFAULT_PRIORITY.items() if title.startswith(k)), None)
         if prio is None:  # new dictionaries go last
@@ -89,7 +89,7 @@ def _insert_zip(conn, zpath):
             count += len(rows)
         conn.execute("UPDATE dictionaries SET entries=? WHERE id=?", (count, dict_id))
         if not count:
-            raise ValueError("aucune entrée de vocabulaire (dictionnaire de kanji ou de fréquence ?)")
+            raise ValueError("no vocabulary entries (is this a kanji or frequency dictionary?)")
     return title, count
 
 
@@ -111,7 +111,7 @@ def import_all(log=print):
     conn = _write_conn()
     for zpath in sorted(DICT_ZIP_DIR.glob("*.zip")):
         title, count = _insert_zip(conn, zpath)
-        log(f"{title}: {count} entrées")
+        log(f"{title}: {count} entries")
     conn.executescript(INDEXES)
     conn.commit()
     conn.close()

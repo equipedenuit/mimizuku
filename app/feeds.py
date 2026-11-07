@@ -27,23 +27,23 @@ def resolve_feed_url(link):
     if "podcasts.apple.com" in link:
         m = re.search(r"/id(\d+)", link)
         if not m:
-            raise ValueError("lien Apple Podcasts sans identifiant")
+            raise ValueError("this Apple Podcasts link has no podcast ID")
         res = json.loads(_get(f"https://itunes.apple.com/lookup?id={m.group(1)}"))["results"]
         if not res or not res[0].get("feedUrl"):
-            raise ValueError("flux RSS introuvable pour ce podcast Apple")
+            raise ValueError("no RSS feed found for this Apple podcast")
         return res[0]["feedUrl"]
     if "open.spotify.com" in link:
         # Spotify exposes no RSS: find the same show by title in Apple's directory.
         page = _get(link).decode("utf-8", "replace")
         m = re.search(r'<meta[^>]+property="og:title"[^>]+content="([^"]*)"', page)
         if not m:
-            raise ValueError("titre du podcast introuvable sur Spotify")
+            raise ValueError("podcast title not found on Spotify")
         title = html.unescape(m.group(1)).strip()
         q = urllib.parse.quote(title)
         for r in json.loads(_get(f"https://itunes.apple.com/search?media=podcast&term={q}"))["results"]:
             if r.get("feedUrl") and r["collectionName"].strip() == title:
                 return r["feedUrl"]
-        raise ValueError(f"« {title} » semble exclusif à Spotify (pas de flux RSS public)")
+        raise ValueError(f"\"{title}\" seems to be a Spotify exclusive (no public RSS feed)")
     return link  # assume RSS
 
 
@@ -77,7 +77,7 @@ def refresh(feed_url):
     root = ET.fromstring(_get(feed_url))
     ch = root.find("channel")
     if ch is None:
-        raise ValueError("ce lien n'est pas un flux RSS de podcast")
+        raise ValueError("this link is not a podcast RSS feed")
     image = ch.find(f"{ITUNES}image")
     image = image.get("href") if image is not None else ch.findtext("image/url")
     with connect() as conn:

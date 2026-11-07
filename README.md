@@ -12,8 +12,6 @@ Mimizuku runs on your own computer: your graphics card turns the audio into text
 - **Dictionary**: tap a word to see its definition. Conjugated forms are recognized (見放してない → 見放す). Works with any Yomitan dictionary.
 - **Anki**: one tap creates a card with the word, the sentence, the sentence audio, the word's pronunciation and the definitions.
 
-The interface is in French. Useful words: *Ajouter* (Add), *Transcrire* (Transcribe), *Réglages* (Settings), *Importer un dictionnaire* (Import a dictionary).
-
 ## Requirements
 
 - A **Linux** computer with an **NVIDIA graphics card** (6 GB of video memory or more)
@@ -64,7 +62,7 @@ cd ~/mimizuku
 ./run-server.sh
 ```
 
-Open **http://127.0.0.1:8780** in a browser on your computer. Add a podcast with *Ajouter un podcast*, then press *Transcrire* on an episode to test it. Stop the app with **Ctrl+C**. Step 8 makes it start automatically.
+Open **http://127.0.0.1:8780** in a browser on your computer. Add a podcast with the **+** button, then press **Transcribe** on an episode to test it. Stop the app with **Ctrl+C**. Step 8 makes it start automatically.
 
 ### 5. Add dictionaries
 
@@ -73,7 +71,7 @@ Mimizuku uses dictionaries in Yomitan format (`.zip` files):
 - Japanese → English: [Jitendex](https://jitendex.org/)
 - Other languages and monolingual dictionaries: [Yomitan dictionary list](https://yomitan.wiki/dictionaries/)
 
-In Mimizuku, open **Réglages** (⚙️) → **Importer un dictionnaire (.zip)**. You can import several dictionaries and reorder them on the same page.
+In Mimizuku, open **Settings** (⚙️) → **Import a dictionary (.zip)**. You can import several dictionaries and reorder them on the same page.
 
 ### 6. Set up Anki (optional)
 
@@ -124,7 +122,7 @@ Mimizuku now starts with your computer. Check it with `systemctl --user status m
 | The app does not respond | Check that the computer is on and that `systemctl --user status mimizuku` shows *active*. |
 | Tailscale does not start after a system update | Restart the computer. |
 | A transcription fails | See the log: `tail -50 ~/mimizuku/data/worker.log` |
-| "Anki est fermé" when adding a card | Open Anki on your computer; the card will be sent automatically. |
+| "Anki is closed" when adding a card | Open Anki on your computer; the card will be sent automatically. |
 
 ## Good to know
 
