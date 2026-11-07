@@ -28,6 +28,10 @@ CREATE TABLE IF NOT EXISTS episodes (
     queued_at REAL, transcribed_at REAL
 );
 CREATE INDEX IF NOT EXISTS episodes_podcast ON episodes(podcast_id, pub_date DESC);
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS anki_queue (
     id INTEGER PRIMARY KEY,
     created_at REAL NOT NULL,
@@ -52,3 +56,23 @@ def init():
         d.mkdir(parents=True, exist_ok=True)
     with connect() as conn:
         conn.executescript(SCHEMA)
+
+
+SETTING_DEFAULTS = {
+    "anki_deck_podcast": "Podcasts",   # deck for cards mined from podcast episodes
+    "anki_deck_youtube": "YouTube",    # deck for cards mined from YouTube videos
+}
+
+
+def get_settings():
+    with connect() as conn:
+        saved = {r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM settings")}
+    return {k: saved.get(k, v) for k, v in SETTING_DEFAULTS.items()}
+
+
+def set_settings(values):
+    with connect() as conn:
+        for k, v in values.items():
+            if k in SETTING_DEFAULTS:
+                conn.execute("INSERT INTO settings(key, value) VALUES (?, ?) "
+                             "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (k, str(v)))

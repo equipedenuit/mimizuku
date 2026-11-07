@@ -253,12 +253,29 @@ def dict_file(dict_id: int, path: str):
 
 # ---------- Anki ----------
 
+@app.get("/api/settings")
+def get_settings():
+    return {**db.get_settings(), "anki_decks": anki.deck_names()}
+
+
+@app.put("/api/settings")
+async def put_settings(request: Request):
+    values = {k: str(v).strip() for k, v in (await request.json()).items() if str(v).strip()}
+    db.set_settings(values)
+    return db.get_settings()
+
+
 @app.post("/api/anki")
 async def add_card(request: Request):
     card = await request.json()
     required = ("episode_id", "start", "end", "expression", "reading", "sentence_html", "glossary_html")
     if any(k not in card for k in required):
         raise HTTPException(400, "incomplete card")
+    # The deck is chosen now, from the user's settings, so a queued card keeps it.
+    with connect() as conn:
+        row = conn.execute("SELECT audio_url FROM episodes WHERE id=?", (card["episode_id"],)).fetchone()
+    youtube = bool(row) and feeds.is_youtube(row["audio_url"] or "")
+    card["deck"] = db.get_settings()["anki_deck_youtube" if youtube else "anki_deck_podcast"]
     status_, detail = anki.enqueue(card)
     code = 200 if status_ in ("added", "pending") else 502
     return JSONResponse({"status": status_, "detail": detail}, status_code=code)

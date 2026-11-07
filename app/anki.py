@@ -13,7 +13,7 @@ from .db import AUDIO_DIR, connect
 
 ANKICONNECT = "http://127.0.0.1:8765"
 LOCAL_AUDIO = "http://127.0.0.1:5050/"  # "Local Audio Server for Yomichan" add-on
-DECK = "Podcasts"
+DECK = "Podcasts"  # fallback; the deck normally comes with each card (see server.add_card)
 MODEL = "Lapis"
 TAGS = ["Podcasts"]
 RETRY_S = 60
@@ -93,8 +93,9 @@ def _store(name, data):
 def send(card):
     """Create the note now. Raises AnkiUnavailable if Anki is not running."""
     invoke("version")
-    if DECK not in invoke("deckNames"):
-        invoke("createDeck", deck=DECK)
+    deck = card.get("deck") or DECK
+    if deck not in invoke("deckNames"):
+        invoke("createDeck", deck=deck)
     key = hashlib.sha1(f"{card['episode_id']}{card['start']}{card['expression']}".encode()).hexdigest()[:12]
     sentence_audio = f"podcast_{key}.mp3"
     _store(sentence_audio, _clip(card["episode_id"], card["start"], card["end"]))
@@ -119,7 +120,7 @@ def send(card):
         "MiscInfo": card.get("source", ""),
     }
     return invoke("addNote", note={
-        "deckName": DECK, "modelName": MODEL, "fields": fields, "tags": TAGS,
+        "deckName": deck, "modelName": MODEL, "fields": fields, "tags": TAGS,
         "options": {"allowDuplicate": False, "duplicateScope": "deck"},
     })
 
@@ -165,3 +166,11 @@ def _retry_loop():
 
 def start_retry_thread():
     threading.Thread(target=_retry_loop, daemon=True, name="anki-retry").start()
+
+
+def deck_names():
+    """Decks in Anki, or [] when Anki is closed."""
+    try:
+        return sorted(invoke("deckNames"))
+    except Exception:
+        return []

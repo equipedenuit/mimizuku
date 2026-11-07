@@ -664,9 +664,29 @@ $("#sheet-backdrop").addEventListener("click", () => closeSheet());
 })();
 
 // ---------------------------------------------------------------- settings
+// Deck per source, saved on the computer. The suggestions come from Anki when it is open.
+function ankiSettings(prefs) {
+  const decks = h("datalist", { id: "anki-decks" }, prefs.anki_decks.map((d) => h("option", { value: d })));
+  const row = (key, label) => {
+    const input = h("input", { class: "field deck-field", list: "anki-decks", value: prefs[key], autocomplete: "off", "aria-label": label });
+    input.addEventListener("change", async () => {
+      const value = input.value.trim();
+      if (!value) { input.value = prefs[key]; return; }
+      const saved = await api("/api/settings", { method: "PUT", json: { [key]: value } });
+      prefs[key] = saved[key];
+      toast(`${label}: ${saved[key]}`, 1600);
+    });
+    return h("div", { class: "row" }, h("div", { class: "r-main" }, h("div", { class: "r-title" }, label)), input);
+  };
+  return h("div", { class: "list" },
+    row("anki_deck_podcast", "Deck for podcasts"),
+    row("anki_deck_youtube", "Deck for YouTube videos"),
+    decks);
+}
+
 async function settingsPage() {
   document.title = "Settings";
-  const [list, st] = await Promise.all([loadDictionaries(), api("/api/status")]);
+  const [list, st, prefs] = await Promise.all([loadDictionaries(), api("/api/status"), api("/api/settings")]);
   let order = list.map((d) => ({ ...d }));
   const box = h("div", { class: "list" });
 
@@ -728,6 +748,9 @@ async function settingsPage() {
       box,
       h("p", { class: "hint" }, "Definitions are shown in this order. Supported format: Yomitan vocabulary dictionaries (.zip)."),
       importBtn, file, importMsg,
+      h("div", { class: "section-title" }, "Anki"),
+      ankiSettings(prefs),
+      h("p", { class: "hint" }, "Choose an existing deck or type a new name: it will be created with your first card."),
       h("div", { class: "section-title" }, "Status"),
       h("div", { class: "list" },
         h("div", { class: "row" }, h("div", { class: "r-main" }, h("div", { class: "r-title" }, "Transcription (GPU)"), h("div", { class: "r-sub" }, st.worker ? "In use" : "Idle"))),

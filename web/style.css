@@ -223,6 +223,7 @@ a { color: var(--accent); }
 .row { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
 .row:last-child { border-bottom: 0; }
 .row .r-main { flex: 1; min-width: 0; }
+.row .deck-field { flex: 0 1 52%; min-width: 0; }
 .row .r-title { font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
 .row .r-sub { font-size: 12px; color: var(--fg-3); margin-top: 2px; }
 .row.disabled .r-title { color: var(--fg-3); }
