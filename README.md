@@ -1,73 +1,50 @@
 # Mimizuku 🦉
 
-**Listen to Japanese podcasts on your phone, with a live transcript you can tap for definitions, and turn any sentence into an Anki flashcard.**
+**Listen to Japanese podcasts on your phone with a synchronized transcript, tap any word for its definition, and save sentences to Anki in one tap.**
 
-Mimizuku runs on your own computer. Your computer does the heavy work (turning speech into text), and your phone shows a simple app to listen and read. It's free: no subscription, no cloud service.
+Mimizuku runs on your own computer: your graphics card turns the audio into text, and your phone displays a simple app to listen and read. It is free and private, with no subscription and no cloud service.
 
-> This is a personal project shared as-is. The guide below walks you through every step. Plan about an hour, mostly waiting for downloads.
+## Features
 
-## What it does
+- **Podcasts**: add a show with a Spotify, Apple Podcasts or RSS link. New episodes appear automatically.
+- **Transcripts**: one button transcribes an episode. A 15-minute episode takes about 30 seconds.
+- **Player**: the transcript scrolls with the audio and highlights each word as it is spoken. Jump between sentences, loop a sentence, change the speed.
+- **Dictionary**: tap a word to see its definition. Conjugated forms are recognized (見放してない → 見放す). Works with any Yomitan dictionary.
+- **Anki**: one tap creates a card with the word, the sentence, the sentence audio, the word's pronunciation and the definitions.
 
-- **Podcasts**: paste a Spotify, Apple Podcasts or RSS link. New episodes appear automatically.
-- **Transcripts**: press "Transcrire" on an episode. Your graphics card writes down everything that is said, with the time of every word. A 15-minute episode takes about 30 seconds.
-- **Player**: the text scrolls with the audio and highlights each word as it is spoken. You can jump to the previous or next sentence, repeat a sentence in a loop, and change the speed.
-- **Dictionary**: tap any word to see its definition, like Yomitan. Conjugated words are recognized (見放してない → 見放す). You bring your own dictionaries.
-- **Anki**: one button creates a flashcard with the word, the sentence, **the audio of that sentence**, the word's pronunciation and the definitions.
+The interface is in French. Useful words: *Ajouter* (Add), *Transcrire* (Transcribe), *Réglages* (Settings), *Importer un dictionnaire* (Import a dictionary).
 
-The app's interface is in French. The words you'll need: *Ajouter* = Add, *Transcrire* = Transcribe, *Réglages* = Settings, *Importer un dictionnaire* = Import a dictionary.
+## Requirements
 
-## What you need
+- A **Linux** computer with an **NVIDIA graphics card** (6 GB of video memory or more)
+- About **10 GB** of free disk space
+- An **iPhone** or **Android** phone
 
-- A computer running **Linux** with an **NVIDIA graphics card**. It was tested on an RTX 5080. Any recent NVIDIA card with at least 6 GB of video memory should work.
-- About **10 GB of free disk space**, plus room for the podcast episodes you download.
-- A **phone** (iPhone or Android).
+The commands below are for **Debian, Ubuntu and their derivatives**. On other distributions, install the same programs with your package manager.
 
-The commands below are for **Ubuntu** and distributions based on it (Linux Mint, Pop!_OS, PikaOS…). On another distribution, install the same programs with your own package manager.
+## Installation
 
----
+Run each command in a terminal. Commands starting with `sudo` ask for your password.
 
-## Step-by-step setup
-
-Each step tells you how to check that it worked before moving on. To run a command, open a **terminal**, paste the command and press Enter. When a command starts with `sudo`, it asks for your password. Nothing appears while you type it, which is normal.
-
-### Step 1: Check your graphics card driver
+### 1. Check the graphics card driver
 
 ```bash
 nvidia-smi
 ```
 
-✅ **It works** if you see a table with the name of your graphics card.
+You should see a table with your graphics card. If the command is not found, install the NVIDIA driver with your distribution's tools ([Debian](https://wiki.debian.org/NvidiaGraphicsDrivers), [Ubuntu](https://ubuntu.com/server/docs/nvidia-drivers-installation)), then restart.
 
-❌ **If you get "command not found"**, install the NVIDIA driver, then restart the computer:
-
-```bash
-sudo ubuntu-drivers install
-```
-
-### Step 2: Install the basic tools
+### 2. Install the required tools
 
 ```bash
 sudo apt update
 sudo apt install -y git ffmpeg curl
-```
-
-- **git** downloads Mimizuku.
-- **ffmpeg** cuts audio clips.
-- **curl** downloads the installers used in the next steps.
-
-✅ **Check:** `ffmpeg -version` prints a version number.
-
-### Step 3: Install uv (it installs Python for you)
-
-```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-**Close the terminal and open a new one** so it finds `uv`.
+`uv` installs Python and the app's components. Close and reopen the terminal afterwards, then check that `uv --version` works.
 
-✅ **Check:** `uv --version` prints a version number.
-
-### Step 4: Download Mimizuku and its components
+### 3. Download and install Mimizuku
 
 ```bash
 git clone https://github.com/equipedenuit/mimizuku ~/mimizuku
@@ -75,92 +52,59 @@ cd ~/mimizuku
 uv venv --python 3.11 .venv
 uv pip install --python .venv torch --index-url https://download.pytorch.org/whl/cu128
 uv pip install --python .venv -r requirements.txt
-```
-
-This downloads about 4 GB and can take several minutes.
-
-✅ **Check:** the last command ends without a red `error`.
-
-### Step 5: Download the speech-to-text model
-
-```bash
-cd ~/mimizuku
 .venv/bin/python -c "import stable_whisper; stable_whisper.load_faster_whisper('large-v3')"
 ```
 
-This downloads Whisper large-v3 (about 3 GB). You only do this once.
+This downloads about 7 GB, including the speech recognition model, and can take a while.
 
-### Step 6: Start Mimizuku for the first time
+### 4. Start Mimizuku
 
 ```bash
 cd ~/mimizuku
 ./run-server.sh
 ```
 
-Leave this terminal open, and open **http://127.0.0.1:8780** in a browser on the computer.
+Open **http://127.0.0.1:8780** in a browser on your computer. Add a podcast with *Ajouter un podcast*, then press *Transcrire* on an episode to test it. Stop the app with **Ctrl+C**. Step 8 makes it start automatically.
 
-✅ **It works** if you see the Mimizuku page.
+### 5. Add dictionaries
 
-**Try it:** click *Ajouter un podcast*, paste a podcast link (Spotify, Apple Podcasts or RSS), then press *Transcrire* on an episode.
+Mimizuku uses dictionaries in Yomitan format (`.zip` files):
 
-You can stop Mimizuku with **Ctrl+C** in the terminal. Step 10 makes it start by itself.
+- Japanese → English: [Jitendex](https://jitendex.org/)
+- Other languages and monolingual dictionaries: [Yomitan dictionary list](https://yomitan.wiki/dictionaries/)
 
-### Step 7: Add dictionaries
+In Mimizuku, open **Réglages** (⚙️) → **Importer un dictionnaire (.zip)**. You can import several dictionaries and reorder them on the same page.
 
-Mimizuku uses dictionaries in **Yomitan format** (`.zip` files). None are included, so you choose your own:
+### 6. Set up Anki (optional)
 
-- **Japanese → English:** [Jitendex](https://jitendex.org/) is an excellent free choice.
-- **More dictionaries** (Japanese → Japanese, pitch accent, kanji…): see the [Yomitan dictionary list](https://yomitan.wiki/dictionaries/).
+1. Install [Anki](https://apps.ankiweb.net/) on your computer.
+2. In Anki, go to **Tools → Add-ons → Get Add-ons** and enter `2055492159` to install **AnkiConnect**. Restart Anki.
+3. Download `Lapis.apkg` from [Lapis](https://github.com/donkuri/lapis/releases/latest) and open it in Anki (**File → Import**). This adds the card type Mimizuku uses.
+4. For word pronunciations, also install **Local Audio Server for Yomichan** (code `1045800357`) and its audio files by following [its guide](https://github.com/Aquafina-water-bottle/local-audio-yomichan). Choose the MP3 version if you study on an iPhone.
 
-To import one: in Mimizuku, open **Réglages** (the ⚙️ gear icon), then **Importer un dictionnaire (.zip)**, and pick the file. You can import several dictionaries and change their order on the same page.
+Cards are added to the **Podcasts** deck. Anki must be open on your computer; if it is closed, cards are kept and sent as soon as it opens. Sync Anki to review them on your phone.
 
-✅ **Check:** open a transcribed episode and tap a word. Its definition appears.
+### 7. Access Mimizuku from your phone
 
-### Step 8: Set up Anki (for flashcards)
+[Tailscale](https://tailscale.com/) connects your devices through a free private network, so you can use Mimizuku anywhere without exposing it to the internet.
 
-Skip this step if you don't use Anki.
-
-1. **Install Anki on the computer**: download the Linux version from [apps.ankiweb.net](https://apps.ankiweb.net/) and follow the instructions on that page.
-2. **Install AnkiConnect**, which lets Mimizuku create cards. In Anki: **Tools → Add-ons → Get Add-ons…**, enter the code `2055492159`, then restart Anki.
-3. **Install the Lapis card type**: download `Lapis.apkg` from the [Lapis releases page](https://github.com/donkuri/lapis/releases/latest), then in Anki: **File → Import** and choose that file.
-4. **(Optional) Word pronunciations**: install the add-on *Local Audio Server for Yomichan* (code `1045800357`), then download its audio files by following [its guide](https://github.com/Aquafina-water-bottle/local-audio-yomichan). Choose the **MP3** version if you review on an iPhone. Without this add-on, cards are still created, just without the word's pronunciation.
-
-✅ **Check:** with Anki open, tap a word in Mimizuku, then **+ Anki**. A card appears in the **Podcasts** deck.
-
-**Anki must be open on the computer** for cards to be added. If it's closed, cards wait and are sent as soon as you open it. To review on your phone, sync Anki on the computer, then on the phone (AnkiMobile on iPhone, AnkiDroid on Android).
-
-### Step 9: Open Mimizuku on your phone with Tailscale
-
-[Tailscale](https://tailscale.com/) is a free app that connects your own devices together privately, even when you're away from home. Nothing is opened to the internet: only your devices can reach Mimizuku.
-
-1. **Create a free Tailscale account** at [tailscale.com](https://tailscale.com/).
-2. **Install Tailscale on the computer:**
+1. Create a free account on [tailscale.com](https://tailscale.com/).
+2. Install it on your computer and sign in using the link that appears:
    ```bash
    curl -fsSL https://tailscale.com/install.sh | sh
    sudo tailscale up
    sudo tailscale set --operator=$USER
    ```
-   `tailscale up` shows a link: open it and sign in. The last command lets you manage Tailscale without `sudo`.
-3. **Install the Tailscale app on your phone** (App Store or Google Play), sign in with **the same account**, and turn it on.
-4. **Share Mimizuku with your devices:**
+3. Install the **Tailscale** app on your phone and sign in with the same account.
+4. Make Mimizuku available to your devices:
    ```bash
    tailscale serve --bg 8780
    ```
-   The first time, it shows a link to turn on HTTPS for your account: open it, accept, then run the command again.
-5. **Find your address:**
-   ```bash
-   tailscale serve status
-   ```
-   It looks like `https://my-pc.tail1234.ts.net/`.
-6. **On the phone**, open that address:
-   - **iPhone:** in **Safari**, tap **Share → Add to Home Screen**.
-   - **Android:** in Chrome, tap **⋮ → Add to Home screen**.
+   The first time, open the link it shows to enable HTTPS, then run the command again.
+5. Get your address with `tailscale serve status`. It looks like `https://my-pc.tail1234.ts.net/`.
+6. Open this address on your phone and add it to your home screen: in **Safari** on iPhone (**Share → Add to Home Screen**) or in **Chrome** on Android (**⋮ → Add to Home screen**).
 
-✅ **It works** if Mimizuku opens on the phone. This setting is kept when you restart the computer.
-
-### Step 10: Start Mimizuku automatically
-
-So that Mimizuku is always available when the computer is on:
+### 8. Start Mimizuku automatically
 
 ```bash
 mkdir -p ~/.config/systemd/user
@@ -170,47 +114,24 @@ systemctl --user enable --now mimizuku
 loginctl enable-linger "$USER"
 ```
 
-The last command starts Mimizuku as soon as the computer boots, even before you log in. If Mimizuku is still running in a terminal from step 6, stop it with Ctrl+C first.
+Mimizuku now starts with your computer. Check it with `systemctl --user status mimizuku`.
 
-✅ **Check:** `systemctl --user status mimizuku` shows **active (running)**.
+## Troubleshooting
 
-🎉 **You're done!**
-
----
-
-## If something goes wrong
-
-| Problem | What to do |
+| Problem | Solution |
 |---|---|
-| The phone says it **can't find the server** | Check that the Tailscale app is turned **on** on the phone. Then turn it off and on again. |
-| The phone can't connect at all | Check that the computer is on, and that `systemctl --user status mimizuku` shows *active*. |
-| Tailscale won't start after a system update ("no tailscaled process") | **Restart the computer.** A system update probably replaced the Linux kernel, and Tailscale only works again after a restart. |
-| "Anki est fermé" when adding a card | Normal: open Anki on the computer and the card is sent automatically. |
-| Transcription fails | Check the log: `tail -50 ~/mimizuku/data/worker.log`. Make sure step 5 finished. |
-| The app looks outdated on the phone | Close the app completely and reopen it. |
+| The phone cannot find the server | Make sure the Tailscale app is on, then turn it off and on again. |
+| The app does not respond | Check that the computer is on and that `systemctl --user status mimizuku` shows *active*. |
+| Tailscale does not start after a system update | Restart the computer. |
+| A transcription fails | See the log: `tail -50 ~/mimizuku/data/worker.log` |
+| "Anki est fermé" when adding a card | Open Anki on your computer; the card will be sent automatically. |
 
 ## Good to know
 
-- **Your graphics card is freed automatically.** Transcription runs as a separate program that stops 3 minutes after the last job, so the card stays free for games or anything else.
-- **Everything stays on your computer.** Episodes, transcripts and dictionaries are stored in `~/mimizuku/data/`.
-- **Cards go to the "Podcasts" deck** with the Lapis card type. Both names are set at the top of `app/anki.py`.
-- **Useful commands:** `systemctl --user restart mimizuku` (restart), `systemctl --user stop mimizuku` (stop), `journalctl --user -u mimizuku` (logs).
-
-## How it's built (for the curious)
-
-| Part | What it does |
-|---|---|
-| `app/server.py` | A small web server (FastAPI) on `127.0.0.1:8780`. It serves the app, checks for new episodes every 6 hours, and starts the transcription worker when needed. |
-| `app/worker.py` | Transcribes episodes with Whisper **large-v3** (faster-whisper + stable-ts) on the graphics card, then exits when idle. |
-| `app/feeds.py` | Reads podcast feeds and finds the public feed behind Spotify and Apple links. |
-| `app/dictionary.py` | Imports Yomitan dictionaries into a local database and looks words up, using Sudachi to find the dictionary form of conjugated words. |
-| `app/anki.py` | Creates the cards through AnkiConnect, cuts the sentence audio with ffmpeg, and keeps a waiting list while Anki is closed. |
-| `web/` | The phone app itself: plain HTML, CSS and JavaScript, no framework. |
-
-Notes for anyone changing the code are in `docs/DEVELOPMENT.md`.
+- The graphics card is only used during transcription and is released 3 minutes after the last one.
+- Episodes, transcripts and dictionaries are stored in `~/mimizuku/data/`.
+- Restart: `systemctl --user restart mimizuku`. Logs: `journalctl --user -u mimizuku`.
 
 ## Credits and license
 
-- License: **GPL-3.0** (see `LICENSE`).
-- The way definitions are displayed reuses the renderer from **Hachidori**, which itself comes from GameSentenceMiner, Hoshi Reader and Yomitan (details in `web/vendor/ATTRIBUTION.md`). The dictionary settings are inspired by Hoshi Reader.
-- App icon: the owl from **[OpenMoji](https://openmoji.org/library/emoji-1F989/)** (CC BY-SA 4.0), recolored. See `web/icons/CREDITS.txt`.
+Licensed under **GPL-3.0**. The definition display reuses code from Hachidori, GameSentenceMiner, Hoshi Reader and Yomitan (see `web/vendor/ATTRIBUTION.md`). App icon: [OpenMoji](https://openmoji.org/library/emoji-1F989/) owl (CC BY-SA 4.0), recolored.
