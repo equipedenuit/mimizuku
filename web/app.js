@@ -135,7 +135,7 @@ window.addEventListener("hashchange", route);
 async function libraryPage() {
   document.title = "Mimizuku";
   const podcasts = await api("/api/podcasts");
-  const input = h("input", { class: "field", type: "url", placeholder: "Podcast (Spotify, Apple, RSS) or YouTube video link", autocomplete: "off" });
+  const input = h("input", { class: "field", type: "url", placeholder: "Podcast or YouTube link", autocomplete: "off" });
   const addBtn = h("button", { class: "btn", type: "submit" }, "Add");
   const form = h("form", {
     class: "add-form", hidden: podcasts.length > 0,
@@ -157,7 +157,7 @@ async function libraryPage() {
     h("button", { class: "podcast-card", onclick: () => (location.hash = `#/podcast/${p.id}`) },
       p.image ? h("img", { src: p.image, alt: "", loading: "lazy" }) : h("div", { class: "cover-ph" }),
       h("div", { class: "pc-title" }, p.title || "Sans titre"),
-      h("div", { class: "pc-meta" }, `${p.transcribed || 0} transcribed · ${p.episodes} episodes`))));
+      h("div", { class: "pc-meta" }, `${p.transcribed || 0} transcribed · ${p.episodes} ${p.episodes === 1 ? "episode" : "episodes"}`))));
 
   view.append(
     h("header", { class: "topbar" },
