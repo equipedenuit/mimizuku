@@ -9,14 +9,27 @@ Small things that are easy to get wrong when changing the app.
 - **Safari on iOS 26 blurs a band under the clock.** The top bar is pushed below it (`padding-top: max(10px, safe-top + 26px)` in `style.css`) so the title isn't smeared.
 - **Word pronunciations** come from the "Local Audio Server for Yomichan" Anki add-on (`127.0.0.1:5050`). Files are often Opus, so they are converted to MP3 for AnkiMobile.
 - If your Tailscale network name changes, run `tailscale serve reset` and then `tailscale serve --bg 8780` again.
+- **The worker keeps old code** until it idles out. After changing `app/worker.py`, `app/mai.py` or `app/feeds.py`, stop it: `pgrep -f '^.*/\.venv/bin/python -W ignore -m app[.]worker' | xargs -r kill` (the `[.]` keeps `pgrep` from matching its own shell).
+- **YouTube needs a JavaScript runtime.** yt-dlp uses `deno` and `yt-dlp-ejs` from the venv; `run-server.sh` and `run-worker.sh` put `.venv/bin` on `PATH`. Titles are requested in Japanese (`extractor_args youtube lang ja`), otherwise YouTube may send English auto-translations.
+- **Dictionary colors belong to the dictionary, not to its position.** A new dictionary gets the next free color from `DICT_COLORS` (`app/db.py`) the first time it is seen, stored in the `dict_colors` setting.
+- **Dictionary text sizes are normalized in the browser** (`normalizeSizes` in `app.js`): enlargements are capped at 1em, then each dictionary's main text is measured and scaled to 16 px, ignoring examples, tags and furigana.
+- **Secrets stay on the server.** `anki_key` and `openrouter_key` are returned as `"set"` by `GET /api/settings`, never in clear.
+- **Mikan data is read-only.** `app/mikan.py` copies the extension's LevelDB files to a temporary folder before reading them; never write to them.
 
 ## Project structure
 
 | Part | Role |
 |---|---|
 | `app/server.py` | FastAPI server on `127.0.0.1:8780`: API, static files, feed refresh every 6 hours, starts the worker. |
-| `app/worker.py` | Whisper large-v3 transcription (faster-whisper + stable-ts) on the GPU; exits after 3 idle minutes. |
-| `app/feeds.py` | RSS parsing and Spotify / Apple link resolution. |
+| `app/db.py` | SQLite schema (`data/podcasts.db`) and settings with their defaults (`SETTING_DEFAULTS`). |
+| `app/worker.py` | Separate process: downloads queued episodes (YouTube as 1080p H.264 + AAC MP4) and transcribes them with Whisper large-v3 on the GPU, or with MAI-Transcribe-2 when the engine setting is `mai`. Exits after 3 idle minutes to free the GPU. |
+| `app/mai.py` | MAI-Transcribe-2 through OpenRouter: one request per file, lines rebuilt from per-character timestamps. |
+| `app/feeds.py` | RSS parsing, Spotify / Apple link resolution, single YouTube videos (`youtube:videos` list) and playlists (`youtube:playlist:<id>`). Nothing YouTube is transcribed until you press Transcribe. |
+| `app/ytbrowse.py` | In-app YouTube search and channel pages (yt-dlp flat extraction, 10-minute cache). |
 | `app/dictionary.py` | Yomitan dictionary import and lookup, with Sudachi for dictionary forms. |
-| `app/anki.py` | Lapis notes through AnkiConnect, sentence clips cut with ffmpeg, queue while Anki is closed. |
-| `web/` | The phone app (plain HTML, CSS and JavaScript). |
+| `app/anki.py` | Notes through AnkiConnect, per-source deck / note type / field markers (`{expression}`, `{sentence-audio}`, `{picture}`…), "already in Anki" check, sentence clips and video frames cut with ffmpeg, queue while Anki is closed. |
+| `app/translate.py` | On-demand line translation through OpenRouter (default model Claude Haiku), cached in the `translations` table. |
+| `app/stats.py` | Immersion tracker: listening time (`activity`), lookups and cards per day / week / month / year, streak, heatmap. |
+| `app/mikan.py` | Imports YouTube watch time from the Mikan browser extension (minimal LevelDB reader). |
+| `web/` | The phone app (plain HTML, CSS and JavaScript, no build step). `glossary.css` renders Yomitan structured content. |
+| `deploy/mimizuku.service` | systemd user unit that starts the server at boot. |
