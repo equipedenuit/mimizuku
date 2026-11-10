@@ -8,25 +8,6 @@ Mimizuku turns Japanese podcasts and YouTube videos into reading material. Each 
 
 Mimizuku runs on your own computer, and your phone or any web browser becomes the player. Transcripts come either from Whisper, free and private on your graphics card, or from MAI-Transcribe-2, an online engine that handles hard speech better. Translations and line breakdowns are optional online features. Everything else works without an account or a subscription.
 
-<table>
-  <tr>
-    <td width="20%"><img src="docs/screenshots/library.jpg" alt="Library with podcasts and YouTube videos"></td>
-    <td width="20%"><img src="docs/screenshots/player.jpg" alt="Player with a transcript that follows the audio and its translations"></td>
-    <td width="20%"><img src="docs/screenshots/dict.jpg" alt="Dictionary with the Add to Anki button"></td>
-    <td width="20%"><img src="docs/screenshots/favorites.jpg" alt="Favorite line broken down into words and grammar"></td>
-    <td width="20%"><img src="docs/screenshots/stats.jpg" alt="Statistics for one week"></td>
-  </tr>
-  <tr>
-    <td align="center">Library</td>
-    <td align="center">Player</td>
-    <td align="center">Dictionary</td>
-    <td align="center">Favorites</td>
-    <td align="center">Statistics</td>
-  </tr>
-</table>
-
-<p align="center"><img src="docs/screenshots/desktop.jpg" alt="The player on a computer, with the video next to the transcript" width="100%"></p>
-
 ## Features
 
 ### Listen and read
@@ -36,11 +17,21 @@ Mimizuku runs on your own computer, and your phone or any web browser becomes th
 - **Transcripts in seconds.** One button transcribes an episode, with the engine of your choice in **Settings**.
 - **A player made for reading.** The transcript scrolls with the audio and lights up each word as it is spoken. Loop a line until it clicks, move from line to line, and slow the speed down when needed.
 
+<p align="center">
+  <img src="docs/screenshots/library.jpg" alt="Library with podcasts and YouTube videos" width="300">
+  <img src="docs/screenshots/player.jpg" alt="Player with a transcript that follows the audio and its translations" width="300">
+</p>
+
 ### Understand
 
 - **Instant dictionary.** Tap a word to see its definitions. Conjugated forms are recognized, so 見放してない leads to 見放す. Any Yomitan dictionary works.
 - **Translations on demand.** Translate a single line, or every line of an episode at once. For a hard video, watch it with the translations first, then hide them and watch it again.
 - **Line breakdowns.** In **Favorites**, Mimizuku splits a line into its words, explains the grammar and the features of spoken Japanese, and gives both a literal and a natural translation.
+
+<p align="center">
+  <img src="docs/screenshots/dict.jpg" alt="Dictionary with the Add to Anki button" width="300">
+  <img src="docs/screenshots/favorites.jpg" alt="Favorite line broken down into words and grammar" width="300">
+</p>
 
 ### Remember
 
@@ -50,6 +41,12 @@ Mimizuku runs on your own computer, and your phone or any web browser becomes th
 ### Track your progress
 
 - **Statistics.** See your daily average for any week, month, or year, with one bar per day, week, or month, along with lookups, new words, and Anki cards. A streak counter shows your consistency. Time watched on YouTube in the browser is included when the [Mikan](https://addons.mozilla.org/firefox/addon/mikan-tracker/) extension is installed.
+
+<p align="center">
+  <img src="docs/screenshots/stats.jpg" alt="Statistics for one week" width="300">
+</p>
+
+<p align="center"><img src="docs/screenshots/desktop.jpg" alt="The player on a computer, with the video next to the transcript" width="100%"></p>
 
 ## Choosing between local and online
 
