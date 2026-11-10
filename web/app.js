@@ -1466,90 +1466,74 @@ function renderBreakdown(bd) {
     bd.natural ? h("div", { class: "bd-section" }, h("div", { class: "bd-label" }, "Natural"), bd.natural) : null);
 }
 
+// Statistics (like Screen Time): one period at a time, with arrows to move through the past.
+// A big daily average, a few labelled bars, then the counts for the period.
 async function statsPage() {
   document.title = "Statistics";
-  const st = await api("/api/stats");
-  const TABS = { day: ["Day", "Today", "yesterday"], week: ["Week", "This week", "last week"],
-                 month: ["Month", "This month", "last month"], year: ["Year", "This year", "last year"] };
-  let tab = store.get("statsTab", "week");
-  if (!TABS[tab]) tab = "week";
-  const body = h("div");
+  const overall = await api("/api/stats");
+  const KINDS = { week: "Week", month: "Month", year: "Year" };
+  let kind = store.get("statsKind", "week");
+  if (!KINDS[kind]) kind = "week";
+  const body = h("div", { class: "sp" });
 
-  const periodName = (start, kind) => {
-    const d = new Date(start + "T12:00");
-    if (kind === "day") return d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-    if (kind === "week") return "Week of " + d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
-    if (kind === "month") return d.toLocaleDateString(undefined, { month: "long", year: "numeric" });
-    return String(d.getFullYear());
-  };
-  // Axis labels: a weekday letter per day, the month name where a new month starts (weeks),
-  // a short month name per month, the year per year. Others stay empty so nothing is squeezed.
-  const axisLabels = (periods, kind) => periods.map((p, i) => {
-    const d = new Date(p.start + "T12:00");
-    if (kind === "day") return d.toLocaleDateString(undefined, { weekday: "narrow" });
-    if (kind === "month") return i % 3 === 0 ? d.toLocaleDateString(undefined, { month: "short" }) : "";
-    if (kind === "year") return String(d.getFullYear());
-    const prev = i ? new Date(periods[i - 1].start + "T12:00") : null;
-    return !prev || prev.getMonth() !== d.getMonth() ? d.toLocaleDateString(undefined, { month: "short" }) : "";
-  });
-  const split = (p) => [p.video >= 60 ? `Videos ${fmtSpan(p.video)}` : "", p.seconds - p.video - (p.mikan || 0) >= 60 ? `Podcasts ${fmtSpan(p.seconds - p.video - (p.mikan || 0))}` : "",
-    p.mikan >= 60 ? `YouTube (Mikan) ${fmtSpan(p.mikan)}` : ""].filter(Boolean).join(", ");
-  const tile = (label, value, sub) => h("div", { class: "row" },
-    h("div", { class: "r-main" }, h("div", { class: "r-title" }, label), sub ? h("div", { class: "r-sub" }, sub) : null),
-    h("div", { class: "st-row-value" }, value));
+  const date = (iso, opts) => new Date(iso + "T12:00").toLocaleDateString(undefined, opts);
+  const minutes = (sec) => Math.round(sec / 60);
+  const barValue = (sec) => { const m = minutes(sec); return m < 60 ? String(m) : `${Math.round(m / 6) / 10} h`; };
+  const title = (p) => kind === "week"
+    ? `${date(p.start, { month: "short", day: "numeric" })} – ${date(p.end, p.start.slice(5, 7) === p.end.slice(5, 7) ? { day: "numeric" } : { month: "short", day: "numeric" })}`
+    : kind === "month" ? date(p.start, { month: "long", year: "numeric" }) : p.start.slice(0, 4);
+  const barLabel = (b) => kind === "week" ? date(b.start, { weekday: "narrow" })
+    : kind === "year" ? date(b.start, { month: "narrow" })
+    : b.start === b.end ? String(Number(b.start.slice(8))) : `${Number(b.start.slice(8))}–${Number(b.end.slice(8))}`;
 
-  // The summary at the top shows the selected bar of the chart: the current period at first.
-  const BEFORE = { day: "the day before", week: "the week before", month: "the month before", year: "the year before" };
-  const render = (selected = null) => {
-    const [, current, previous] = TABS[tab];
-    const { periods, top } = st.tabs[tab];
-    const last = periods.length - 1, i = selected ?? last;
-    const now = periods[i], before = periods[i - 1];
-    const delta = before && before.seconds >= 60 ? Math.round((now.seconds / before.seconds - 1) * 100) : null;
-    const max = Math.max(60, ...periods.map((p) => p.seconds));
-    const labels = axisLabels(periods, tab);
-
-    const bars = h("div", { class: "st-bars", role: "group", "aria-label": `Listening time per ${tab}` }, ...periods.map((p, k) =>
-      h("button", { class: "st-bar" + (k === i ? " sel" : "") + (k === last ? " today" : ""),
-        "aria-label": `${periodName(p.start, tab)}: ${fmtSpan(p.seconds)}`, "aria-pressed": String(k === i),
-        onclick: () => render(k) },
-        h("span", { class: "st-fill", style: `height:${p.seconds ? Math.max(3, (p.seconds / max) * 100) : 0}%` }))));
-    const xlabels = h("div", { class: "st-xlabels-all", "aria-hidden": "true" }, ...labels.map((l) => h("span", {}, l)));
-
-    // One number, the chart, and three counts. No cards, captions, or comparisons.
+  const show = async (start = null) => {
+    const p = await api(`/api/stats/period?kind=${kind}${start ? `&start=${start}` : ""}`);
+    const past = p.bars.filter((b) => !b.future);
+    const perMonth = kind === "year";
+    // A year averages over the months since listening started, not over the empty months before.
+    const started = past.findIndex((b) => b.seconds > 0);
+    const average = perMonth ? p.seconds / Math.max(1, started < 0 ? past.length : past.length - started) : p.daily_average;
+    const max = Math.max(60, ...p.bars.map((b) => b.seconds));
+    const PLOT = 160;
+    const avgLine = kind === "week" && average >= 30
+      ? h("div", { class: "sp-avg", style: `bottom:${Math.round((average / max) * PLOT)}px`, "aria-hidden": "true" }, h("span", {}, "Average")) : null;
+    const bars = h("div", { class: "sp-bars", role: "img",
+      "aria-label": p.bars.map((b) => `${barLabel(b)}: ${minutes(b.seconds)} minutes`).join(", ") },
+      avgLine,
+      ...p.bars.map((b) => h("div", { class: "sp-col" },
+        b.seconds >= 30 ? h("span", { class: "sp-val" }, barValue(b.seconds)) : null,
+        h("div", { class: "sp-bar", style: `height:${b.seconds ? Math.max(4, Math.round((b.seconds / max) * PLOT)) : 0}px` }))));
+    const labels = h("div", { class: "sp-labels", "aria-hidden": "true" }, ...p.bars.map((b) => h("span", {}, barLabel(b))));
+    const row = (label, value) => h("div", { class: "row" }, h("div", { class: "r-main" }, h("div", { class: "r-title st-plain" }, label)), h("div", { class: "st-row-value" }, value));
+    const nav = (dir, target, label) => {
+      const btn = iconBtn(dir < 0 ? "back" : "back", label, () => show(target), dir > 0 ? "sp-next" : "");
+      btn.disabled = !target;
+      return btn;
+    };
+    const unit = { week: "this week", month: "this month", year: "this year" }[kind];
     body.replaceChildren(
-      h("section", { class: "st-head" },
-        h("div", { class: "st-period" }, i === last ? current : periodName(now.start, tab)),
-        h("div", { class: "st-big" }, fmtSpan(now.seconds))),
-      bars, xlabels,
-      h("div", { class: "st-counts" }, ...[["lookups", now.lookups], ["words", now.words], ["cards", now.cards]].map(([l, v]) =>
-        h("div", {}, h("span", { class: "st-num" }, String(v)), " ", l))),
-      top.length ? h("section", {}, h("h2", { class: "section-title" }, `Most played ${current === "Today" ? "today" : current.toLowerCase()}`),
-        h("div", { class: "list" }, ...top.map((t) => h("button", { class: "row nav-row", onclick: () => (location.hash = `#/episode/${t.id}`) },
-          h("div", { class: "r-main" }, h("div", { class: "r-title st-top-title" }, t.title)),
+      h("div", { class: "sp-nav" }, nav(-1, p.previous, `Previous ${KINDS[kind]}`), h("div", { class: "sp-title" }, title(p)), nav(1, p.next, `Next ${KINDS[kind]}`)),
+      h("div", { class: "sp-label" }, perMonth ? "Monthly average" : "Daily average"),
+      h("div", { class: "sp-big" }, fmtSpan(average)),
+      h("div", { class: "sp-sub" }, `${fmtSpan(p.seconds)} ${p.current ? unit : "in total"}`),
+      bars, labels,
+      h("div", { class: "list sp-list" }, row("Lookups", String(p.lookups)), row("New words", String(p.words)), row("Anki cards", String(p.cards))),
+      p.top.length ? h("section", {}, h("h2", { class: "section-title" }, "Most played"),
+        h("div", { class: "list" }, ...p.top.map((t) => h("button", { class: "row nav-row", onclick: () => (location.hash = `#/episode/${t.id}`) },
+          h("div", { class: "r-main" }, h("div", { class: "r-title st-top-title", lang: "ja" }, t.title)),
           h("div", { class: "st-row-value" }, fmtSpan(t.s)))))) : null);
   };
 
-  // Activity heatmap: 26 weeks, one column per week, Monday at the top; darker means more time.
-  const hmMax = Math.max(1, ...st.heatmap.map((d) => d.seconds));
-  const level = (s) => (s < 60 ? 0 : Math.min(4, Math.ceil((s / hmMax) * 4)));
-  const dayName = (day) => new Date(day + "T12:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-  const grid = h("div", { class: "st-heat", role: "img", "aria-label": "Listening time per day, last 26 weeks" },
-    ...st.heatmap.map((d) => h("span", { class: `st-cell l${level(d.seconds)}`, title: `${dayName(d.day)}: ${fmtSpan(d.seconds)}` })));
-
-  const tabs = h("div", { class: "lib-tabs st-tabs" }, ...Object.entries(TABS).map(([id, [label]]) => h("button", { class: id === tab ? "on" : "",
-    onclick: (e) => { tab = id; store.set("statsTab", id); e.currentTarget.parentElement.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === e.currentTarget)); render(); } }, label)));
-  render();
+  const tabs = h("div", { class: "lib-tabs st-tabs" }, ...Object.entries(KINDS).map(([id, label]) => h("button", { class: id === kind ? "on" : "",
+    onclick: (e) => { kind = id; store.set("statsKind", id); e.currentTarget.parentElement.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === e.currentTarget)); show(); } }, label)));
+  await show();
 
   view.append(pageHeader("Statistics"), h("div", { class: "page st-page" },
     tabs, body,
     h("h2", { class: "section-title" }, "Overall"),
     h("div", { class: "list" },
-      tile("Streak", `${st.streak} ${st.streak === 1 ? "day" : "days"}`),
-      tile("Total", fmtSpan(st.total)),
-      tile("Daily average", fmtSpan(st.avg_day))),
-    h("h2", { class: "section-title" }, "Last 26 weeks"),
-    grid));
+      h("div", { class: "row" }, h("div", { class: "r-main" }, h("div", { class: "r-title st-plain" }, "Streak")), h("div", { class: "st-row-value" }, `${overall.streak} ${overall.streak === 1 ? "day" : "days"}`)),
+      h("div", { class: "row" }, h("div", { class: "r-main" }, h("div", { class: "r-title st-plain" }, "Total")), h("div", { class: "st-row-value" }, fmtSpan(overall.total))))));
 }
 
 async function settingsPage() {

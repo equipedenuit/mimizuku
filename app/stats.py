@@ -123,3 +123,75 @@ def summary():
                for i in range((d0 - start).days + 1)]
     return {"tabs": tabs, "streak": streak, "total": total, "heatmap": heatmap, "mikan": bool(mikan_days),
             "avg_day": total / days_tracked, "avg_month": total / months_tracked, "since": first.isoformat()}
+
+
+def _period_end(start, kind):
+    """First day after the period that starts on `start`."""
+    if kind == "week":
+        return start + dt.timedelta(days=7)
+    if kind == "month":
+        return (start.replace(day=28) + dt.timedelta(days=4)).replace(day=1)
+    return start.replace(year=start.year + 1)
+
+
+def period(kind, start=None):
+    """One week, month or year for the statistics screen: its bars (days of the week, weeks of
+    the month, months of the year), totals, daily average, and most played episodes."""
+    if kind not in ("week", "month", "year"):
+        raise ValueError("The period must be week, month, or year.")
+    d0 = dt.date.today()
+    first_day = _bucket_start(dt.date.fromisoformat(start) if start else d0, kind)
+    end = _period_end(first_day, kind)
+    lo, hi = first_day.isoformat(), end.isoformat()
+    with connect() as conn:
+        per_day = {r["day"]: r["s"] or 0 for r in conn.execute(
+            "SELECT day, SUM(seconds) AS s FROM activity WHERE day >= ? AND day < ? GROUP BY day", (lo, hi))}
+        try:
+            from . import mikan
+            for d, sec in mikan.daily_seconds().items():
+                if lo <= d < hi:
+                    per_day[d] = per_day.get(d, 0) + sec
+        except Exception:
+            pass
+        lookups = conn.execute("SELECT day, word FROM lookups WHERE day >= ? AND day < ?", (lo, hi)).fetchall()
+        t0 = time.mktime(first_day.timetuple())
+        t1 = time.mktime(end.timetuple())
+        cards = conn.execute("SELECT COUNT(*) FROM anki_queue WHERE status != 'error' AND created_at >= ? AND created_at < ?",
+                             (t0, t1)).fetchone()[0]
+        top = [dict(r) for r in conn.execute(
+            "SELECT e.id, e.title, p.title AS show, SUM(a.seconds) AS s FROM activity a "
+            "JOIN episodes e ON e.id = a.episode_id JOIN podcasts p ON p.id = e.podcast_id "
+            "WHERE a.day >= ? AND a.day < ? GROUP BY e.id HAVING s >= 60 ORDER BY s DESC LIMIT 5", (lo, hi))]
+        first_ever = conn.execute("SELECT MIN(day) FROM activity").fetchone()[0]
+    # Bars: days of a week, Monday-based weeks of a month (cut at the month's edges), months of a year.
+    bars = []
+    if kind == "week":
+        for i in range(7):
+            d = first_day + dt.timedelta(days=i)
+            bars.append({"start": d.isoformat(), "end": d.isoformat()})
+    elif kind == "month":
+        d = first_day
+        while d < end:
+            stop = min(d + dt.timedelta(days=7 - d.weekday()), end)
+            bars.append({"start": d.isoformat(), "end": (stop - dt.timedelta(days=1)).isoformat()})
+            d = stop
+    else:
+        d = first_day
+        while d < end:
+            nxt = _period_end(d, "month")
+            bars.append({"start": d.isoformat(), "end": (nxt - dt.timedelta(days=1)).isoformat()})
+            d = nxt
+    for b in bars:
+        b["seconds"] = sum(s for day, s in per_day.items() if b["start"] <= day <= b["end"])
+        b["future"] = b["start"] > d0.isoformat()
+    total = sum(per_day.values())
+    # Average over the days that have passed in the period (all of them for a past period).
+    days_elapsed = max(1, (min(end, d0 + dt.timedelta(days=1)) - first_day).days)
+    return {
+        "kind": kind, "start": lo, "end": (end - dt.timedelta(days=1)).isoformat(),
+        "current": first_day <= d0 < end,
+        "previous": _previous(first_day, kind).isoformat() if first_ever and first_ever < lo else None,
+        "next": end.isoformat() if end <= d0 else None,
+        "bars": bars, "seconds": total, "daily_average": total / days_elapsed if first_day <= d0 else 0,
+        "lookups": len(lookups), "words": len({r["word"] for r in lookups}), "cards": cards, "top": top,
+    }

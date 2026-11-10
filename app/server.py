@@ -318,6 +318,14 @@ async def stats_listen(request: Request):
     return {"ok": True}
 
 
+@app.get("/api/stats/period")
+def stats_period(kind: str = "week", start: str = ""):
+    try:
+        return stats.period(kind, start or None)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
 @app.get("/api/stats")
 def stats_summary():
     return stats.summary()

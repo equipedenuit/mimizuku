@@ -765,3 +765,24 @@ h2.section-title { margin: 28px 4px 8px; }
    light orange, with brown text (8:1). */
 :root { --container: #f6e5d6; --on-container: #7a2e0b; }
 @media (prefers-color-scheme: dark) { :root { --container: #4a2a17; --on-container: #f3d6bd; } }
+
+/* ---------- statistics, one period at a time (S2) ---------- */
+.st-page .st-tabs { margin-bottom: 14px; }
+.sp-nav { display: flex; align-items: center; justify-content: space-between; margin: 0 -12px; }
+.sp-nav .icon-btn { width: 44px; height: 44px; background: none; }
+.sp-nav .icon-btn:disabled { opacity: .3; }
+.sp-next svg { transform: rotate(180deg); }
+.sp-title { font-size: 16px; font-weight: 600; color: var(--fg-2); }
+.sp-label { font-size: 15px; color: var(--fg-3); margin-top: 4px; }
+.sp-big { font-size: 40px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.sp-sub { font-size: 15px; color: var(--fg-3); }
+.sp-bars { position: relative; height: 190px; margin-top: 18px; display: flex; align-items: flex-end; gap: 10px; border-bottom: 1px solid var(--line); }
+.sp-col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.sp-val { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sp-bar { width: 100%; max-width: 44px; background: var(--accent); border-radius: 6px 6px 0 0; }
+.sp-avg { position: absolute; left: 0; right: 0; border-top: 1.5px dashed var(--fg-3); pointer-events: none; }
+.sp-avg span { position: absolute; right: 0; bottom: 3px; font-size: 11px; color: var(--fg-3); background: var(--bg); padding-left: 4px; }
+.sp-labels { display: flex; gap: 10px; margin-top: 6px; }
+.sp-labels span { flex: 1; min-width: 0; text-align: center; font-size: 12px; color: var(--fg-3); white-space: nowrap; }
+.sp-list { margin-top: 22px; }
+.st-plain { font-weight: 500; }
