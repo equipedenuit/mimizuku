@@ -3,6 +3,7 @@ import fcntl
 import json
 import logging
 import mimetypes
+import os
 import shutil
 import sqlite3
 import subprocess
@@ -28,6 +29,10 @@ app.mount("/static", StaticFiles(directory=WEB), name="static")
 @app.on_event("startup")
 def startup():
     db.init()
+    # A preview copy of the app (another branch on another port) shares the data but leaves
+    # the background jobs (Anki queue, feed refresh) to the main instance.
+    if os.environ.get("MIMIZUKU_PREVIEW"):
+        return
     anki.start_retry_thread()
 
     def refresher():
