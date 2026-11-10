@@ -795,3 +795,5 @@ summary.own-marker { list-style: none; }
 summary.own-marker::-webkit-details-marker { display: none; }
 .gsm-hoshidicts-glossary-content ruby { ruby-align: center; }
 .gsm-hoshidicts-glossary-content rt { font-size: 0.45em; letter-spacing: 0; }
+summary.own-marker { list-style: none !important; }
+summary.own-marker::marker { content: ""; }

@@ -144,8 +144,10 @@ function renderGlossary(def, layout) {
   });
   // Some dictionaries start their collapsible summaries with their own triangle (▶例文4件):
   // hide the browser's marker there, so it does not show twice.
+  // The triangle can also come from the dictionary's own CSS (明鏡: summary::before { content: "▶" }).
+  const ownMarker = /summary::before/.test(dicts.byTitle.get(def.dictionary)?.styles || "");
   for (const sum of content.querySelectorAll("summary")) {
-    if (/^\s*[▶▷►▸]/.test(sum.textContent)) sum.classList.add("own-marker");
+    if (ownMarker || /^\s*[▶▷►▸]/.test(sum.textContent)) sum.classList.add("own-marker");
   }
   return content;
 }
