@@ -708,3 +708,8 @@ h2.section-title { margin: 28px 4px 8px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+/* Burnt orange marks three things only: what is on or selected (tab, loop, translations,
+   favorites), what is being read (spoken words, charts), and the main action of a row
+   (Add, Add to Anki, Transcribe). Filters stay black and white. */
+.yt-add, .chip:not(.done):not(.busy):not(.error) { color: var(--accent); }
+.bd-point-name { color: var(--fg); }
