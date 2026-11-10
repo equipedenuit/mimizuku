@@ -828,3 +828,7 @@ summary.own-marker::marker { content: ""; }
 .swipe-end { justify-content: flex-end; background: #b3261e; } /* white text stays readable in dark mode too */
 .swipe-btn { width: 96px; height: 100%; color: #fff; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .swipe { transition: none; } }
+.episode .ep-meta .ep-played { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px 2px 7px;
+  border-radius: 999px; background: var(--container); color: var(--on-container); font-weight: 650; }
+.ep-played svg { width: 13px; height: 13px; }
+.episode.played .ep-title { color: var(--fg-3); }

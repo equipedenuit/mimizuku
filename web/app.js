@@ -323,7 +323,7 @@ async function podcastPage(pid) {
       h("div", { class: "ep-main" },
         h("div", { class: "ep-title", lang: "ja" }, ep.title),
         metaParts(showChannel ? "ep-meta has-channel" : "ep-meta",
-          [showChannel ? ep.channel : "", ep.played ? (vid ? "Watched" : "Played") : "", isPlaylist ? "" : fmtDate(ep.pub_date), fmtDur(ep.duration)])),
+          [showChannel ? ep.channel : "", ep.played ? h("span", { class: "ep-played" }, h("span", { html: ICON.check, "aria-hidden": "true" }), vid ? "Watched" : "Played") : "", isPlaylist ? "" : fmtDate(ep.pub_date), fmtDur(ep.duration)])),
       statusChip(ep, (e) => transcribe(ep, e)));
     // Swipe right to mark as played (or not), swipe left to show Delete.
     const item = swipeRow(row, {
