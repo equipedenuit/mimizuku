@@ -75,6 +75,8 @@ const ICON = {
   open: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
   trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>',
 };
+// Metadata shown as separate words with space between them, rather than "a · b · c" strings.
+const metaParts = (cls, parts) => h("div", { class: `${cls} meta-parts` }, parts.filter(Boolean).map((t) => h("span", {}, t)));
 // Icon-only buttons: the label is read by screen readers and shown as a tooltip with a mouse.
 const iconBtn = (name, label, onclick, cls = "") => h("button", { class: `icon-btn ${cls}`, "aria-label": label, title: label, html: ICON[name], onclick });
 // A button with an icon and a visible label, for actions an icon alone does not explain.
@@ -230,7 +232,7 @@ async function libraryPage() {
         p.image ? h("img", { src: p.image, alt: "", loading: "lazy" }) : h("div", { class: "cover-ph" }),
         h("div", { class: "pc-title" }, p.title || "Untitled"),
         channel(p) ? h("div", { class: "pc-channel" }, channel(p)) : null,
-        h("div", { class: "pc-meta" }, `${p.transcribed || 0} transcribed · ${p.episodes} ${p.episodes === 1 ? (isVideo(p) ? "video" : "episode") : (isVideo(p) ? "videos" : "episodes")}`))));
+        h("div", { class: "pc-meta" }, `${p.episodes} ${p.episodes === 1 ? (isVideo(p) ? "video" : "episode") : (isVideo(p) ? "videos" : "episodes")}, ${p.transcribed || 0} transcribed`))));
     if (!shown.length) grid.append(h("p", { class: "empty grid-empty" }, tab === "videos" ? "No videos yet. To add a YouTube video or playlist, use the + button." : "No podcasts yet. To add one, use the + button."));
   };
   const tabBtn = (id, label) => h("button", { class: tab === id ? "on" : "", onclick: (e) => {
@@ -257,7 +259,7 @@ async function libraryPage() {
 function statusChip(ep, onTranscribe) {
   const pct = Math.round((ep.progress || 0) * 100);
   switch (ep.status) {
-    case "done": return h("span", { class: "chip done" }, "✓ Transcribed");
+    case "done": return h("span", { class: "chip done" }, "Transcribed");
     case "queued": return h("span", { class: "chip busy" }, "Queued");
     case "downloading": return h("span", { class: "chip busy" }, `Downloading ${pct}%`);
     case "transcribing": return h("span", { class: "chip busy" }, `${pct}%`);
@@ -285,7 +287,7 @@ async function podcastPage(pid) {
     const row = h("div", { class: "episode", role: "button", tabindex: "0", onclick: () => (location.hash = `#/episode/${ep.id}`) },
       h("div", { class: "ep-main" },
         h("div", { class: "ep-title" }, ep.title),
-        h("div", { class: "ep-meta" }, [isPlaylist ? "" : fmtDate(ep.pub_date), fmtDur(ep.duration)].filter(Boolean).join(" · "))),
+        metaParts("ep-meta", [isPlaylist ? "" : fmtDate(ep.pub_date), fmtDur(ep.duration)])),
       statusChip(ep, (e) => transcribe(ep, e)));
     const old = rows.get(ep.id);
     if (old) old.replaceWith(row); else list.append(row);
@@ -893,7 +895,7 @@ async function markKnownWords(bodyEl, query) {
     const btn = e.querySelector(".anki-btn");
     // A card made while Anki was closed waits in the queue: show it, so it does not look lost.
     if (btn && !btn.dataset.state && queued.includes(e.dataset.expression)) {
-      btn.dataset.state = "pending"; btn.textContent = "⏳ Queued"; btn.disabled = true;
+      btn.dataset.state = "pending"; btn.textContent = "Queued"; btn.disabled = true;
       btn.title = "Waiting for Anki. The card is added when Anki opens.";
       continue;
     }
@@ -1000,7 +1002,7 @@ async function addCard(entry, btn, matchLength) {
       },
     });
     btn.dataset.state = r.status;
-    btn.textContent = { added: "✓ Added", pending: "⏳ Queued", error: "Error" }[r.status] || r.status;
+    btn.textContent = { added: "Added", pending: "Queued", error: "Error" }[r.status] || r.status;
     if (r.status === "pending") toast("Anki is closed. The card will be added when Anki opens.", 3500);
     if (r.status === "error") { toast(String(r.detail).includes("duplicate") ? "This card already exists" : `Anki: ${r.detail}`, 4000); btn.disabled = false; }
   } catch (e) {
@@ -1088,12 +1090,12 @@ async function ankiPage() {
     h("div", { class: "r-main" }, h("div", { class: "r-title" }, label), sub ? h("div", { class: "r-sub" }, sub) : null), control);
 
   const url = h("input", { class: "field setting-field", type: "url", value: prefs.anki_url, autocomplete: "off", "aria-label": "AnkiConnect address" });
-  const key = h("input", { class: "field setting-field", type: "password", autocomplete: "off", "aria-label": "API key", placeholder: prefs.anki_key ? "Saved (paste to replace)" : "Optional" });
+  const key = h("input", { class: "field setting-field", type: "password", autocomplete: "off", "aria-label": "API key", placeholder: prefs.anki_key ? "••••••••" : "Optional" });
   const fetchBtn = h("button", { class: "row link-row", onclick: async () => {
     const r = await api("/api/anki/check", { json: { url: url.value.trim(), ...(key.value ? { key: key.value } : {}) } });
     if (!r.ok) return toast(`Could not connect to Anki: ${r.error}`, 4000);
     prefs = await saveSettings({ anki_url: url.value.trim(), ...(key.value ? { anki_key: key.value } : {}) });
-    key.value = ""; key.placeholder = prefs.anki_key ? "Saved (paste to replace)" : "Optional";
+    key.value = ""; key.placeholder = prefs.anki_key ? "••••••••" : "Optional";
     const c = await fetchCatalog();
     toast(`Connected: ${c.decks.length} decks, ${c.models.length} note types`, 2500);
   } }, "Load Decks and Note Types");
@@ -1118,7 +1120,7 @@ async function ankiPage() {
     h("div", { class: "section-title" }, "Formats"),
     h("div", { class: "list" }, ...Object.entries(FORMAT_NAMES).map(([id, name]) => {
       const f = prefs.anki_formats[id];
-      return navRow(name, `${f.deck} · ${f.model}`, `#/anki-format/${id}`);
+      return navRow(name, `Deck ${f.deck}, note type ${f.model}`, `#/anki-format/${id}`);
     })),
     h("div", { class: "section-title" }, "Options"),
     h("div", { class: "list" },
@@ -1202,7 +1204,7 @@ function transcriptionSettings(prefs) {
     h("option", { value: "whisper", selected: prefs.transcription_engine === "whisper" }, "Whisper"),
     h("option", { value: "mai", selected: prefs.transcription_engine === "mai" }, "MAI-Transcribe-2"));
   const key = h("input", { class: "field setting-field", type: "password", autocomplete: "off", "aria-label": "OpenRouter API key",
-    placeholder: prefs.openrouter_key ? "Saved (paste to replace)" : "Paste the key" });
+    placeholder: prefs.openrouter_key ? "••••••••" : "Paste the key" });
   const keyRow = h("div", { class: "row", hidden: engine.value !== "mai" },
     h("div", { class: "r-main" }, h("div", { class: "r-title" }, "OpenRouter API key"), h("div", { class: "r-sub" }, "openrouter.ai → Settings → Keys")), key);
   engine.addEventListener("change", async () => {
@@ -1213,7 +1215,7 @@ function transcriptionSettings(prefs) {
   key.addEventListener("change", async () => {
     if (!key.value.trim()) return;
     await api("/api/settings", { method: "PUT", json: { openrouter_key: key.value.trim() } });
-    key.value = ""; key.placeholder = "Saved (paste to replace)"; toast("Key saved on the computer", 1600);
+    key.value = ""; key.placeholder = "••••••••"; toast("Key saved on the computer", 1600);
   });
   return h("div", {},
     h("div", { class: "list" },
@@ -1233,11 +1235,11 @@ function ytRow(item) {
       add.disabled = true; add.textContent = "…";
       try {
         await api("/api/podcasts", { json: { link: item.url } });
-        item.added = true; add.dataset.state = "added"; add.textContent = "✓ Added";
+        item.added = true; add.dataset.state = "added"; add.textContent = "Added";
         toast(item.kind === "video" ? "Video added to the YouTube list" : `${item.kind === "podcast" ? "Podcast" : "Playlist"} added to the library`, 1800);
-      } catch (err) { toast(err.message, 4000); add.textContent = "+ Add"; }
+      } catch (err) { toast(err.message, 4000); add.textContent = "Add"; }
       add.disabled = false;
-    } }, item.added ? "✓ Added" : "+ Add");
+    } }, item.added ? "Added" : "Add");
   const openChannel = (e) => { e.stopPropagation(); if (item.channel_id) location.hash = `#/yt-channel/${item.channel_id}`; };
   const meta = item.kind === "video" ? [item.duration ? fmtTime(item.duration) : "", item.views ? `${compact.format(item.views)} views` : ""]
     : item.kind === "podcast" ? [item.episodes ? `${item.episodes} ${item.episodes === 1 ? "episode" : "episodes"}` : "", item.genre]
@@ -1249,7 +1251,7 @@ function ytRow(item) {
       h("div", { class: "yt-title" }, item.title),
       item.kind === "podcast" ? h("div", { class: "yt-author" }, item.channel)
         : item.kind !== "channel" && item.channel ? h("button", { class: "yt-channel", onclick: openChannel }, item.channel) : null,
-      h("div", { class: "yt-meta" }, meta.filter(Boolean).join(" · "))),
+      metaParts("yt-meta", meta)),
     add);
 }
 
@@ -1425,7 +1427,7 @@ async function favoritesPage() {
       return renderBreakdown(fav.breakdown);
     }));
     // The source line opens the episode at this line, while the episode is still on the computer.
-    const source = `${fav.podcast_title} — ${fav.episode_title} · ${fmtTime(fav.start)}`;
+    const source = `${fav.episode_title} at ${fmtTime(fav.start)}`;
     const meta = fav.episode_available
       ? h("button", { class: "fav-meta fav-open", title: "Open in Episode", onclick: () => {
           store.set(`pos:${fav.episode_id}`, Math.max(0, fav.start - 0.3));
@@ -1479,68 +1481,60 @@ async function statsPage() {
     if (kind === "month") return d.toLocaleDateString(undefined, { month: "long", year: "numeric" });
     return String(d.getFullYear());
   };
-  const shortName = (start, kind) => {
-    const d = new Date(start + "T12:00");
+  // Axis labels: a weekday letter per day, the month name where a new month starts (weeks),
+  // a short month name per month, the year per year. Others stay empty so nothing is squeezed.
+  const axisLabels = (periods, kind) => periods.map((p, i) => {
+    const d = new Date(p.start + "T12:00");
     if (kind === "day") return d.toLocaleDateString(undefined, { weekday: "narrow" });
-    if (kind === "week") return d.toLocaleDateString(undefined, { day: "numeric", month: "numeric" });
-    if (kind === "month") return d.toLocaleDateString(undefined, { month: "narrow" });
-    return String(d.getFullYear()).slice(2);
-  };
+    if (kind === "month") return i % 3 === 0 ? d.toLocaleDateString(undefined, { month: "short" }) : "";
+    if (kind === "year") return String(d.getFullYear());
+    const prev = i ? new Date(periods[i - 1].start + "T12:00") : null;
+    return !prev || prev.getMonth() !== d.getMonth() ? d.toLocaleDateString(undefined, { month: "short" }) : "";
+  });
   const split = (p) => [p.video >= 60 ? `Videos ${fmtSpan(p.video)}` : "", p.seconds - p.video - (p.mikan || 0) >= 60 ? `Podcasts ${fmtSpan(p.seconds - p.video - (p.mikan || 0))}` : "",
-    p.mikan >= 60 ? `YouTube (Mikan) ${fmtSpan(p.mikan)}` : ""].filter(Boolean).join(" · ");
-  const tile = (label, value, sub) => h("div", { class: "st-tile" },
-    h("div", { class: "st-label" }, label), h("div", { class: "st-value" }, value), sub ? h("div", { class: "st-sub" }, sub) : null);
+    p.mikan >= 60 ? `YouTube (Mikan) ${fmtSpan(p.mikan)}` : ""].filter(Boolean).join(", ");
+  const tile = (label, value, sub) => h("div", { class: "row" },
+    h("div", { class: "r-main" }, h("div", { class: "r-title" }, label), sub ? h("div", { class: "r-sub" }, sub) : null),
+    h("div", { class: "st-row-value" }, value));
 
-  const render = () => {
+  // The summary at the top shows the selected bar of the chart: the current period at first.
+  const BEFORE = { day: "the day before", week: "the week before", month: "the month before", year: "the year before" };
+  const render = (selected = null) => {
     const [, current, previous] = TABS[tab];
     const { periods, top } = st.tabs[tab];
-    const now = periods[periods.length - 1], before = periods[periods.length - 2];
+    const last = periods.length - 1, i = selected ?? last;
+    const now = periods[i], before = periods[i - 1];
     const delta = before && before.seconds >= 60 ? Math.round((now.seconds / before.seconds - 1) * 100) : null;
-
-    // Evolution: one bar per period (14 days, 12 weeks, 12 months, 5 years). Tap a bar for its details.
     const max = Math.max(60, ...periods.map((p) => p.seconds));
-    const tip = h("div", { class: "st-tip" });
-    const showTip = (p) => {
-      tip.textContent = `${periodName(p.start, tab)} · ${fmtSpan(p.seconds)}` +
-        [p.lookups ? `${p.lookups} lookups` : "", p.cards ? `${p.cards} cards` : ""].filter(Boolean).map((x) => " · " + x).join("");
-    };
-    const bars = h("div", { class: "st-bars", role: "img", "aria-label": `Immersion time per ${tab}` }, ...periods.map((p, i) => {
-      const bar = h("button", { class: "st-bar" + (i === periods.length - 1 ? " today sel" : ""), "aria-label": `${periodName(p.start, tab)}: ${fmtSpan(p.seconds)}`,
-        onclick: () => { bars.querySelectorAll(".st-bar.sel").forEach((x) => x.classList.remove("sel")); bar.classList.add("sel"); showTip(p); } },
-        h("span", { class: "st-fill", style: `height:${p.seconds ? Math.max(3, (p.seconds / max) * 100) : 0}%` }));
-      return bar;
-    }));
-    showTip(now);
-    const xlabels = h("div", { class: "st-xlabels-all" }, ...periods.map((p) => h("span", {}, shortName(p.start, tab))));
+    const labels = axisLabels(periods, tab);
 
-    body.replaceChildren(...[
-      h("div", { class: "st-card st-hero" },
-        h("div", { class: "st-label" }, current),
-        h("div", { class: "st-big" }, fmtSpan(now.seconds)),
-        h("div", { class: "st-sub" }, [delta === null ? "" : `${delta >= 0 ? "▲" : "▼"} ${Math.abs(delta)}% from ${previous}`, split(now)].filter(Boolean).join(" · ") || "No listening time yet"),
-        h("div", { class: "st-row3" }, ...[["Lookups", now.lookups], ["Words", now.words], ["Anki cards", now.cards]].map(([l, v]) =>
-          h("div", {}, h("div", { class: "st-num" }, String(v)), h("div", { class: "st-label" }, l))))),
-      h("div", { class: "st-card" },
-        h("div", { class: "st-card-head" }, h("div", { class: "st-card-title" }, "Evolution"), h("div", { class: "st-axis" }, `Maximum: ${fmtSpan(max)}`)),
-        bars, xlabels, tip),
-      top.length ? h("div", { class: "st-card" }, h("div", { class: "st-card-title" }, `Most played · ${current.toLowerCase()}`),
-        ...top.map((t) => h("button", { class: "st-top", onclick: () => (location.hash = `#/episode/${t.id}`) },
-          h("div", { class: "st-top-main" }, h("div", { class: "st-top-title" }, t.title), h("div", { class: "st-sub" }, t.show)),
-          h("div", { class: "st-top-time" }, fmtSpan(t.s))))) : null].filter(Boolean));
+    const bars = h("div", { class: "st-bars", role: "group", "aria-label": `Listening time per ${tab}` }, ...periods.map((p, k) =>
+      h("button", { class: "st-bar" + (k === i ? " sel" : "") + (k === last ? " today" : ""),
+        "aria-label": `${periodName(p.start, tab)}: ${fmtSpan(p.seconds)}`, "aria-pressed": String(k === i),
+        onclick: () => render(k) },
+        h("span", { class: "st-fill", style: `height:${p.seconds ? Math.max(3, (p.seconds / max) * 100) : 0}%` }))));
+    const xlabels = h("div", { class: "st-xlabels-all", "aria-hidden": "true" }, ...labels.map((l) => h("span", {}, l)));
+
+    // One number, the chart, and three counts. No cards, captions, or comparisons.
+    body.replaceChildren(
+      h("section", { class: "st-head" },
+        h("div", { class: "st-period" }, i === last ? current : periodName(now.start, tab)),
+        h("div", { class: "st-big" }, fmtSpan(now.seconds))),
+      bars, xlabels,
+      h("div", { class: "st-counts" }, ...[["lookups", now.lookups], ["words", now.words], ["cards", now.cards]].map(([l, v]) =>
+        h("div", {}, h("span", { class: "st-num" }, String(v)), " ", l))),
+      top.length ? h("section", {}, h("h2", { class: "section-title" }, `Most played ${current === "Today" ? "today" : current.toLowerCase()}`),
+        h("div", { class: "list" }, ...top.map((t) => h("button", { class: "row nav-row", onclick: () => (location.hash = `#/episode/${t.id}`) },
+          h("div", { class: "r-main" }, h("div", { class: "r-title st-top-title" }, t.title)),
+          h("div", { class: "st-row-value" }, fmtSpan(t.s)))))) : null);
   };
 
-  // Activity heatmap (like Mikan): 26 weeks, one column per week, Monday at the top.
-  // One hue, darker = more time; levels are quarters of the best day.
+  // Activity heatmap: 26 weeks, one column per week, Monday at the top; darker means more time.
   const hmMax = Math.max(1, ...st.heatmap.map((d) => d.seconds));
-  const hmTip = h("div", { class: "st-tip" }, "Select a day to see its time.");
   const level = (s) => (s < 60 ? 0 : Math.min(4, Math.ceil((s / hmMax) * 4)));
-  const grid = h("div", { class: "st-heat", role: "img", "aria-label": "Activity heatmap, last 26 weeks" },
-    ...st.heatmap.map((d) => h("button", { class: `st-cell l${level(d.seconds)}`, "aria-label": `${d.day}: ${fmtSpan(d.seconds)}`,
-      onclick: (e) => {
-        grid.querySelectorAll(".st-cell.sel").forEach((x) => x.classList.remove("sel")); e.currentTarget.classList.add("sel");
-        hmTip.textContent = `${new Date(d.day + "T12:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })} · ${fmtSpan(d.seconds)}`;
-      } })));
-  const legend = h("div", { class: "st-legend" }, "Less", ...[0, 1, 2, 3, 4].map((l) => h("span", { class: `st-cell l${l}` })), "More");
+  const dayName = (day) => new Date(day + "T12:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  const grid = h("div", { class: "st-heat", role: "img", "aria-label": "Listening time per day, last 26 weeks" },
+    ...st.heatmap.map((d) => h("span", { class: `st-cell l${level(d.seconds)}`, title: `${dayName(d.day)}: ${fmtSpan(d.seconds)}` })));
 
   const tabs = h("div", { class: "lib-tabs st-tabs" }, ...Object.entries(TABS).map(([id, [label]]) => h("button", { class: id === tab ? "on" : "",
     onclick: (e) => { tab = id; store.set("statsTab", id); e.currentTarget.parentElement.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === e.currentTarget)); render(); } }, label)));
@@ -1548,13 +1542,13 @@ async function statsPage() {
 
   view.append(pageHeader("Statistics"), h("div", { class: "page st-page" },
     tabs, body,
-    h("div", { class: "st-tiles" },
-      tile("Streak", `${st.streak} ${st.streak === 1 ? "day" : "days"}`, "Days in a row with at least 1 minute"),
-      tile("All time", fmtSpan(st.total), `Since ${new Date(st.since + "T12:00").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`),
-      tile("Daily average", fmtSpan(st.avg_day)),
-      tile("Monthly average", fmtSpan(st.avg_month))),
-    h("div", { class: "st-card" }, h("div", { class: "st-card-head" }, h("div", { class: "st-card-title" }, "Activity"), legend), grid, hmTip),
-    st.mikan ? h("p", { class: "hint" }, "Includes YouTube time from Mikan.") : null));
+    h("h2", { class: "section-title" }, "Overall"),
+    h("div", { class: "list" },
+      tile("Streak", `${st.streak} ${st.streak === 1 ? "day" : "days"}`),
+      tile("Total", fmtSpan(st.total)),
+      tile("Daily average", fmtSpan(st.avg_day))),
+    h("h2", { class: "section-title" }, "Last 26 weeks"),
+    grid));
 }
 
 async function settingsPage() {

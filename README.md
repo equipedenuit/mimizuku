@@ -211,4 +211,4 @@ To restart Mimizuku, run `systemctl --user restart mimizuku`. To read its logs, 
 
 ## Credits and license
 
-Mimizuku is licensed under **GPL-3.0**. The definition display reuses code from Hachidori, GameSentenceMiner, Hoshi Reader, and Yomitan (see `web/vendor/ATTRIBUTION.md`). The app icon is the [OpenMoji](https://openmoji.org/library/emoji-1F989/) owl (CC BY-SA 4.0), recolored.
+Mimizuku is licensed under **GPL-3.0**. The definition display reuses code from Hachidori, GameSentenceMiner, Hoshi Reader, and Yomitan (see `web/vendor/ATTRIBUTION.md`). The app icon is the [OpenMoji](https://openmoji.org/library/emoji-1F989/) owl (CC BY-SA 4.0), recolored. The interface font is [IBM Plex Sans](https://github.com/IBM/plex) (SIL Open Font License 1.1, see `web/fonts/OFL.txt`).
