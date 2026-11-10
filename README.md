@@ -65,6 +65,25 @@ These estimates use the prices of November 2026 and a talkative video, about 750
 
 With Whisper, transcription is free, and translating every line costs about $0.02 per hour: 30 hours cost about $0.60 a month. A line breakdown costs about $0.001, so 100 breakdowns cost about $0.10.
 
+## Privacy and risks
+
+Everything Mimizuku stores stays in `~/mimizuku/data/` on your computer, including your OpenRouter and AnkiConnect keys, which are kept unencrypted. Your phone only remembers playback positions and a few display choices. Mimizuku has no analytics.
+
+A service is contacted only when a feature needs it:
+
+| Feature | Service | What it receives |
+|---|---|---|
+| Podcasts, YouTube, and search | Podcast hosts, Spotify, Apple, YouTube | Requests for feeds, audio, videos, and search terms, with your IP address |
+| MAI-Transcribe-2 | OpenRouter, then Microsoft | The full audio of the episode |
+| Translations and line breakdowns | OpenRouter, then Anthropic | The line and a few lines around it |
+| Anki sync | AnkiWeb, through Anki | Your new cards |
+
+Keep in mind:
+
+- **Mimizuku has no password.** Tailscale limits it to your own devices. Never make it public: do not forward its port, and do not use `tailscale funnel`.
+- **Online features cost money.** Set a credit limit on your OpenRouter key, and check the [OpenRouter privacy policy](https://openrouter.ai/privacy) and its data settings.
+- **Downloads are for personal study.** Downloading from YouTube may go against its terms of service, and episodes, videos, and transcripts belong to their creators.
+
 ## Requirements
 
 - A **Linux** computer
