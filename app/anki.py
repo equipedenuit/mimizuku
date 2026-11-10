@@ -302,8 +302,31 @@ def _word_fields():
 
 
 def known_words(words):
-    """{word: [decks]} for the words that already have a note in Anki (any deck).
-    Returns {} when Anki is not reachable: the check is only a hint."""
+    """{word: [decks]} for the words that already have a note in Anki (any deck), merged with
+    the cards Mimizuku itself sent, so the answer holds while Anki is closed."""
+    found = _anki_known(words)
+    for w, decks in _sent_words(words).items():
+        found[w] = sorted(set(found.get(w, [])) | set(decks))
+    return found
+
+
+def _sent_words(words):
+    """{word: [decks]} for the cards Mimizuku added to Anki itself (from its own queue)."""
+    wanted = set(words)
+    out = {}
+    with connect() as conn:
+        rows = conn.execute("SELECT payload FROM anki_queue WHERE status='added'").fetchall()
+    for r in rows:
+        card = json.loads(r["payload"])
+        w = card.get("expression")
+        if w in wanted:
+            deck = (card.get("format") or {}).get("deck") or "Anki"
+            out.setdefault(w, set()).add(deck)
+    return {w: sorted(d) for w, d in out.items()}
+
+
+def _anki_known(words):
+    """Words with a note in Anki, asked to Anki itself. {} when Anki is not reachable."""
     now = time.time()
     todo = [w for w in dict.fromkeys(words) if w and now - _known_cache.get(w, (0, None))[0] > KNOWN_TTL_S]
     if todo:
