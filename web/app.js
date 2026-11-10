@@ -823,6 +823,10 @@ function highlightMatch(seg, offset, length) {
 const sheet = { stack: [], wasPlaying: false, ctx: null };
 
 async function openLookup({ text, seg, offset }) {
+  // Instant feedback: the tapped character lights up and the sheet opens with a placeholder
+  // right away; the match then grows to the whole word once the lookup answers.
+  highlightMatch(seg, offset, 1);
+  $("#sheet-body").replaceChildren(h("div", { class: "lookup-wait", "aria-label": "Looking up" }, h("span"), h("span"), h("span")));
   if (!dicts.loaded) await loadDictionaries();
   if (!sheet.stack.length) {
     sheet.wasPlaying = !audio.paused;
@@ -872,17 +876,29 @@ $("#sheet-body").addEventListener("click", (e) => {
   if (text) lookupHistoryPush(text);
 });
 
+// The tapped sentence at the top of the dictionary, with the matched word marked: on a phone
+// the sheet covers the transcript, so this shows which word was looked up.
+function lookupContext(text, offset, length) {
+  const len = Math.max(1, length || 1);
+  const from = Math.max(0, offset - 14), to = Math.min(text.length, offset + len + 14);
+  return h("div", { class: "lookup-context", lang: "ja" },
+    from > 0 ? "…" : "", text.slice(from, offset),
+    h("mark", {}, text.slice(offset, offset + len)),
+    text.slice(offset + len, to), to < text.length ? "…" : "");
+}
+
 async function renderLookup() {
   const query = sheet.stack[sheet.stack.length - 1];
   const bodyEl = $("#sheet-body");
   if ($("#sheet").hidden) { $("#sheet").hidden = false; $("#sheet").focus({ preventScroll: true }); } // keyboard and screen readers follow the dictionary
   $("#sheet-backdrop").hidden = false;
+  if (sheet.stack.length > 1) bodyEl.replaceChildren(h("div", { class: "lookup-wait", "aria-label": "Looking up" }, h("span"), h("span"), h("span")));
   const res = await api(`/api/lookup?q=${encodeURIComponent(query)}`);
   const isRoot = sheet.stack.length === 1;
   if (isRoot && sheet.ctx) highlightMatch(sheet.ctx.seg, sheet.ctx.offset, res.length);
   const nav = sheet.stack.length > 1
     ? h("div", { class: "lookup-nav" }, iconBtn("back", "Back", () => { sheet.stack.pop(); renderLookup(); }), query.slice(0, res.length || query.length))
-    : null;
+    : isRoot && sheet.ctx?.seg ? lookupContext(sheet.ctx.seg.text, sheet.ctx.offset, res.length) : null;
   if (!res.entries.length) {
     bodyEl.replaceChildren(nav || "", h("div", { class: "no-result" }, "No results"));
     return;
@@ -1622,7 +1638,7 @@ async function settingsPage() {
 
 // ---------------------------------------------------------------- boot
 const style = document.createElement("style");
-style.textContent = "::highlight(lookup) { background-color: var(--match); }";
+style.textContent = "::highlight(lookup) { background-color: var(--match); color: var(--accent); }";
 document.head.append(style);
 loadDictionaries().catch(() => {});
 route();
