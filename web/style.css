@@ -713,3 +713,13 @@ h2.section-title { margin: 28px 4px 8px; }
    (Add, Add to Anki, Transcribe). Filters stay black and white. */
 .yt-add, .chip:not(.done):not(.busy):not(.error) { color: var(--accent); }
 .bd-point-name { color: var(--fg); }
+/* Burnt orange one step darker in light mode, so orange text passes 4.5:1 on white, on grey
+   blocks, and on its own light tint. Dimmed chart bars and the lightest heatmap level keep
+   3:1 against the page, the minimum for graphics. */
+:root { --accent: #ad4f18; --accent-soft: rgba(173, 79, 24, 0.12); --match: rgba(173, 79, 24, 0.2); }
+@media (prefers-color-scheme: dark) { :root { --accent: #f0915a; --accent-soft: rgba(240, 145, 90, 0.16); } }
+.st-bar .st-fill, .st-bar.today:not(.sel) .st-fill { opacity: .7; }
+.st-cell.l1 { background: color-mix(in srgb, var(--accent) 62%, var(--surface-2)); }
+.st-cell.l2 { background: color-mix(in srgb, var(--accent) 75%, var(--surface-2)); }
+.st-cell.l3 { background: color-mix(in srgb, var(--accent) 88%, var(--surface-2)); }
+.st-cell.l4 { background: var(--accent); }
