@@ -61,7 +61,7 @@ html, body { height: 100%; overflow: hidden; }
   background: var(--bg); z-index: 10; pointer-events: none; }
 #view { height: 100dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-input { font: inherit; }
+input, select, textarea { font: inherit; }
 [hidden] { display: none !important; }
 a { color: var(--accent); }
 
@@ -688,3 +688,5 @@ h2.section-title { margin: 28px 4px 8px; }
 .list { background: var(--bg); border: 1px solid var(--line); }
 .list .field, .list select.field { background-color: var(--surface); }
 @media (prefers-color-scheme: dark) { .list { background: var(--surface); border-color: transparent; } .list .field, .list select.field { background-color: var(--surface-2); } }
+/* Every field in a list uses the same font and size (16 px also keeps iOS from zooming in). */
+.setting-field, .list .field, .list select.field { font-size: 16px; font-weight: 500; color: var(--fg); }
