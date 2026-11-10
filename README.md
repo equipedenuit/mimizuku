@@ -8,6 +8,25 @@ Mimizuku turns Japanese podcasts and YouTube videos into reading material. Each 
 
 Mimizuku runs on your own computer, and your phone or any web browser becomes the player. Transcripts come either from Whisper, free and private on your graphics card, or from MAI-Transcribe-2, an online engine that handles hard speech better. Translations and line breakdowns are optional online features. Everything else works without an account or a subscription.
 
+<table>
+  <tr>
+    <td width="20%"><img src="docs/screenshots/library.jpg" alt="Library with podcasts and YouTube videos"></td>
+    <td width="20%"><img src="docs/screenshots/player.jpg" alt="Player with a transcript that follows the audio and its translations"></td>
+    <td width="20%"><img src="docs/screenshots/dict.jpg" alt="Dictionary with the Add to Anki button"></td>
+    <td width="20%"><img src="docs/screenshots/favorites.jpg" alt="Favorite line broken down into words and grammar"></td>
+    <td width="20%"><img src="docs/screenshots/stats.jpg" alt="Statistics for one week"></td>
+  </tr>
+  <tr>
+    <td align="center">Library</td>
+    <td align="center">Player</td>
+    <td align="center">Dictionary</td>
+    <td align="center">Favorites</td>
+    <td align="center">Statistics</td>
+  </tr>
+</table>
+
+<p align="center"><img src="docs/screenshots/desktop.jpg" alt="The player on a computer, with the video next to the transcript" width="100%"></p>
+
 ## Features
 
 ### Listen and read
@@ -30,7 +49,7 @@ Mimizuku runs on your own computer, and your phone or any web browser becomes th
 
 ### Track your progress
 
-- **Statistics.** See your listening time by day, week, month, or year, along with lookups, distinct words, and Anki cards. A streak counter and an activity heatmap show your consistency. Time watched on YouTube in the browser is included when the [Mikan](https://addons.mozilla.org/firefox/addon/mikan-tracker/) extension is installed.
+- **Statistics.** See your daily average for any week, month, or year, with one bar per day, week, or month, along with lookups, new words, and Anki cards. A streak counter shows your consistency. Time watched on YouTube in the browser is included when the [Mikan](https://addons.mozilla.org/firefox/addon/mikan-tracker/) extension is installed.
 
 ## Choosing between local and online
 
@@ -211,4 +230,4 @@ To restart Mimizuku, run `systemctl --user restart mimizuku`. To read its logs, 
 
 ## Credits and license
 
-Mimizuku is licensed under **GPL-3.0**. The definition display reuses code from Hachidori, GameSentenceMiner, Hoshi Reader, and Yomitan (see `web/vendor/ATTRIBUTION.md`). The app icon is the [OpenMoji](https://openmoji.org/library/emoji-1F989/) owl (CC BY-SA 4.0), recolored. The interface font is [IBM Plex Sans](https://github.com/IBM/plex) (SIL Open Font License 1.1, see `web/fonts/OFL.txt`).
+Mimizuku is licensed under **GPL-3.0**. The definition display reuses code from Hachidori, GameSentenceMiner, Hoshi Reader, and Yomitan (see `web/vendor/ATTRIBUTION.md`). The app icon is the [OpenMoji](https://openmoji.org/library/emoji-1F989/) owl (CC BY-SA 4.0), recolored. The interface font is [Instrument Sans](https://github.com/Instrument/instrument-sans) (SIL Open Font License 1.1, see `web/fonts/OFL.txt`).

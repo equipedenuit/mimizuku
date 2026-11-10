@@ -1,8 +1,3 @@
-@font-face {
-  font-family: "IBM Plex Sans"; font-style: normal; font-weight: 400 700; font-display: swap;
-  src: url("/static/fonts/ibm-plex-sans-latin.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
 :root {
   --bg: #f6f5f2;
   --surface: #ffffff;
@@ -21,8 +16,8 @@
   --match: rgba(200, 105, 47, 0.22);
   --shadow: 0 10px 40px rgba(0, 0, 0, 0.18);
   --radius: 10px;
-  /* IBM Plex Sans for Latin text; Japanese falls through to the system Japanese font. */
-  --font: "IBM Plex Sans", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP", sans-serif;
+  /* Instrument Sans for Latin text; Japanese falls through to the system Japanese font. */
+  --font: "Instrument Sans", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP", sans-serif;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   color-scheme: light;
@@ -590,8 +585,8 @@ h2.section-title { margin: 28px 4px 8px; }
 .st-page .st-heat { padding: 2px 0; }
 
 /* =====================================================================
-   Covers redesign (preview branch): white and neutral, Instrument Sans,
-   big rounded artwork, bold lyric-style transcript, burnt orange accent.
+   Covers design: white and neutral, Instrument Sans, big rounded artwork,
+   burnt orange as the brand color.
    ===================================================================== */
 @font-face {
   font-family: "Instrument Sans"; font-style: normal; font-weight: 400 700; font-display: swap;
@@ -786,3 +781,6 @@ h2.section-title { margin: 28px 4px 8px; }
 .sp-labels span { flex: 1; min-width: 0; text-align: center; font-size: 12px; color: var(--fg-3); white-space: nowrap; }
 .sp-list { margin-top: 22px; }
 .st-plain { font-weight: 500; }
+/* Line buttons that are on (translation shown, favorite) are simply burnt orange, without a
+   tinted block: with every translation shown, a column of tinted blocks looked like tabs. */
+.seg-tr-btn.on, .seg-fav-btn.on { background: none !important; color: var(--accent) !important; }
