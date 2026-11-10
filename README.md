@@ -1,4 +1,4 @@
-<p align="center"><img src="web/icons/icon-192.png" width="96" alt=""></p>
+<p align="center"><img src="web/icons/icon-192.png" width="96" alt="" style="border-radius:22px"></p>
 
 <h1 align="center">Mimizuku</h1>
 
@@ -227,4 +227,4 @@ To restart Mimizuku, run `systemctl --user restart mimizuku`. To read its logs, 
 
 ## Credits and license
 
-Mimizuku is licensed under **GPL-3.0**. The definition display reuses code from Hachidori, GameSentenceMiner, Hoshi Reader, and Yomitan (see `web/vendor/ATTRIBUTION.md`). The app icon is the [OpenMoji](https://openmoji.org/library/emoji-1F989/) owl (CC BY-SA 4.0), recolored. The interface font is [Instrument Sans](https://github.com/Instrument/instrument-sans) (SIL Open Font License 1.1, see `web/fonts/OFL.txt`).
+Mimizuku is licensed under **GPL-3.0**. The definition display reuses code from Hachidori, GameSentenceMiner, Hoshi Reader, and Yomitan (see `web/vendor/ATTRIBUTION.md`). The app icon is the [ミミズク illustration](https://www.irasutoya.com/2013/10/blog-post_6715.html) by いらすとや (Irasutoya), used under [its terms of use](https://www.irasutoya.com/p/terms.html); its copyright stays with the author. The interface font is [Instrument Sans](https://github.com/Instrument/instrument-sans) (SIL Open Font License 1.1, see `web/fonts/OFL.txt`).
