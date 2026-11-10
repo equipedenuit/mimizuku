@@ -732,3 +732,32 @@ h2.section-title { margin: 28px 4px 8px; }
 .topbar .icon-btn[aria-label="Add Podcast or Video"] { background: var(--accent); color: var(--on-accent); }
 .follow-pill { background: var(--accent); color: var(--on-accent); }
 @media (prefers-color-scheme: dark) { :root { --on-accent: #1c1b1a; } }
+/* Brand color, second pass: a brighter burnt orange instead of the brownish one
+   (5.2:1 on white, 4.7:1 on grey blocks). Chart bars are grey except the selected one,
+   instead of washed-out orange. */
+:root { --accent: #c2410c; --accent-soft: rgba(194, 65, 12, 0.1); --match: rgba(194, 65, 12, 0.18); }
+@media (prefers-color-scheme: dark) { :root { --accent: #f0915a; --accent-soft: rgba(240, 145, 90, 0.16); } }
+.st-bar .st-fill, .st-bar.today:not(.sel) .st-fill { background: var(--fg-3); opacity: .55; }
+.st-bar.sel .st-fill { background: var(--accent); opacity: 1; }
+.st-cell.l1 { background: color-mix(in srgb, var(--accent) 35%, var(--surface-2)); }
+.st-cell.l2 { background: color-mix(in srgb, var(--accent) 60%, var(--surface-2)); }
+.st-cell.l3 { background: color-mix(in srgb, var(--accent) 80%, var(--surface-2)); }
+.pill-btn.toggle-on { background: var(--accent) !important; color: var(--on-accent) !important; }
+
+/* ---------- color roles (Material Design 3 style) ----------
+   primary: the one key action per screen (Play) and small marks (active tab icon, spoken
+   words, links, the selected chart bar). primary-container: a light tint with dark text for
+   what is selected or switched on (filters, loop, translations, the + button). */
+:root { --accent: #c2410c; --on-accent: #ffffff; --container: #ffdbcc; --on-container: #5a1a00; }
+@media (prefers-color-scheme: dark) { :root { --accent: #ffb595; --on-accent: #5a1a00; --container: #6e2a0a; --on-container: #ffdbcc; --accent-soft: #6e2a0a; } }
+.lib-tabs button.on { background: var(--container); color: var(--on-container); }
+.lib-tabs button.on .seg-count { opacity: .7; }
+.topbar .icon-btn[aria-label="Add Podcast or Video"] { background: var(--container); color: var(--on-container); }
+.toggle-on, .pill-btn.toggle-on, .seg-tr-btn.on { background: var(--container) !important; color: var(--on-container) !important; }
+.follow-pill { background: var(--container); color: var(--on-container); }
+.play-btn { background: var(--accent) !important; color: var(--on-accent) !important; }
+/* Active tab: a tinted pill behind the icon, as in Material navigation bars. */
+.nav-icon { padding: 3px 18px; border-radius: 16px; width: auto; height: auto; }
+.nav-icon svg { width: 24px; height: 24px; }
+.nav-item[aria-current="page"] .nav-icon { background: var(--container); color: var(--on-container); }
+.nav-item[aria-current="page"] { color: var(--fg); }
