@@ -683,3 +683,8 @@ h2.section-title { margin: 28px 4px 8px; }
 .anki-btn[data-state] { background: none; }
 .anki-btn-known { border-radius: 10px; }
 .dict-block { border-radius: 12px; }
+/* Settings and other lists: white blocks with a fine outline, so each group stands apart
+   on the white page; fields inside are grey. */
+.list { background: var(--bg); border: 1px solid var(--line); }
+.list .field, .list select.field { background-color: var(--surface); }
+@media (prefers-color-scheme: dark) { .list { background: var(--surface); border-color: transparent; } .list .field, .list select.field { background-color: var(--surface-2); } }
