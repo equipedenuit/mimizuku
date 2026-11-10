@@ -1,35 +1,48 @@
-# Mimizuku 🦉
+<p align="center"><img src="web/icons/icon-192.png" width="96" alt=""></p>
 
-**Listen to Japanese podcasts and watch YouTube videos on your phone or computer with a synchronized transcript, tap any word for its definition, and save sentences to Anki in one tap.**
+<h1 align="center">Mimizuku</h1>
 
-Mimizuku runs on your own computer: your graphics card turns the audio into text, and your phone or any web browser displays a simple app to listen and read. It is free and private, with no subscription and no cloud service.
+<p align="center"><b>Learn Japanese from the podcasts and videos you actually enjoy.</b></p>
+
+Mimizuku turns Japanese podcasts and YouTube videos into reading material. Every episode gets a transcript that follows the audio word by word. Tap any word to see its meaning, keep the lines that matter, and send new words to Anki in one tap.
+
+Everything runs on your own computer. Your graphics card writes the transcripts, and your phone or any web browser becomes the player. There is no subscription, no account, and no cloud service.
 
 ## Features
 
-- **Podcasts**: add a show with a Spotify, Apple Podcasts, or RSS link. New episodes appear automatically.
-- **YouTube**: paste a video link to add it to your YouTube list, or a playlist link (`youtube.com/playlist?list=…`) to add the whole playlist as its own list. Nothing is downloaded until you press **Transcribe**: the video is then downloaded in up to 1080p, transcribed, and plays above its transcript. Refresh a playlist to get its new videos.
-- **Search**: the **Search** tab finds podcasts in the Apple Podcasts directory, and searches YouTube for videos, playlists, and channels, and opens a channel's playlists and videos. Add anything with one tap.
-- **Transcripts**: one button transcribes an episode. Choose the engine in **Settings → Transcription**:
-  - **Whisper large-v3** on your graphics card: free and private. A 15-minute episode takes about 30 seconds.
-  - **MAI-Transcribe-2** online (Microsoft, through [OpenRouter](https://openrouter.ai)): more accurate on hard speech, a few seconds per episode, about $0.10 per hour of audio. It needs an OpenRouter API key, and the audio is sent to Microsoft.
-- **Player**: the transcript scrolls with the audio and highlights each word as it is spoken. Jump between lines, loop a line until you understand it, and change the speed. On a computer, the video sits next to its transcript, and the keyboard works too: **Space** plays or pauses, **←** and **→** move between lines, **L** loops the line, and **T** shows or hides every translation.
-- **Translations on demand**: tap the translate icon on a line to see it in your language, with the neighboring lines as context, or translate every line of an episode at once with the button at the top of the player. For a hard video, watch it with the translations first, then hide them. Translations use an OpenRouter key, and a line costs a tiny fraction of a cent. Choose the language in **Settings → Translation**.
-- **Favorite lines**: star a line to keep it, with its own audio clip, even after the episode is deleted. The **Favorites** tab plays each line once or in a loop, translates it, and breaks it down into its words, grammar, and features of spoken Japanese.
-- **Dictionary**: tap a word to see its definition. Conjugated forms are recognized (見放してない → 見放す). Works with any Yomitan dictionary. Words you already have in Anki, in any deck, are marked, and so are cards waiting for Anki to open. Tap a word inside a definition to look it up too, then go back.
-- **Immersion stats** (the **Statistics** tab): Day, Week, Month, and Year tabs with your time, the change since the previous period, lookups, distinct words, and Anki cards; an evolution chart; streak, daily and monthly averages; and an activity heatmap of the last 26 weeks. If the [Mikan](https://addons.mozilla.org/firefox/addon/mikan-tracker/) extension is installed in Chromium, Chrome or Brave on the same computer, the time it tracked on YouTube is added automatically.
-- **Anki**: one tap creates a card with the word, the sentence, the sentence audio, the word’s pronunciation, and the definitions. Cards from videos also get a picture of the scene.
+### Listen and read
+
+- **Podcasts and YouTube in one library.** Add a show with its Spotify, Apple Podcasts, or RSS link, or paste a YouTube video or playlist. New episodes appear on their own.
+- **Built-in search.** The **Search** tab finds podcasts in the Apple Podcasts directory, as well as YouTube videos, playlists, and channels.
+- **Transcripts in seconds.** One button transcribes an episode. Whisper large-v3 runs for free on your graphics card, and the optional MAI-Transcribe-2 engine handles hard speech even better.
+- **A player made for reading.** The transcript scrolls with the audio and lights up each word as it is spoken. Loop a line until it clicks, move from line to line, and slow the speed down when needed.
+
+### Understand
+
+- **Instant dictionary.** Tap a word to see its definitions. Conjugated forms are recognized, so 見放してない leads to 見放す. Any Yomitan dictionary works.
+- **Translations on demand.** Translate a single line, or every line of an episode at once. For a hard video, watch it with the translations first, then hide them and watch it again.
+- **Line breakdowns.** Star a line to keep it in **Favorites**. There, Mimizuku splits it into its words, explains the grammar and the features of spoken Japanese, and gives both a literal and a natural translation.
+
+### Remember
+
+- **Anki cards in one tap.** Each card holds the word, the sentence, its audio, the pronunciation, and the definitions. Cards from videos also get a picture of the scene. Words already in Anki are marked.
+- **Favorite lines.** Each favorite keeps its own audio clip, so it stays playable even after the episode is deleted.
+
+### Track your progress
+
+- **Statistics.** See your listening time by day, week, month, or year, along with lookups, distinct words, and Anki cards. A streak counter and an activity heatmap show your consistency. Time watched on YouTube in the browser is included when the [Mikan](https://addons.mozilla.org/firefox/addon/mikan-tracker/) extension is installed.
 
 ## Requirements
 
 - A **Linux** computer with an **NVIDIA graphics card** (6 GB of video memory or more)
 - About **10 GB** of free disk space
-- An **iPhone** or **Android** phone, or another computer with a web browser
+- An **iPhone**, an **Android** phone, or another computer with a web browser
 
-The commands below are for **Debian, Ubuntu and their derivatives**. On other distributions, install the same programs with your package manager.
+The commands below are for **Debian, Ubuntu, and their derivatives**. On other distributions, install the same programs with your package manager.
 
 ## Installation
 
-Run each command in a terminal. Commands starting with `sudo` ask for your password.
+Run each command in a terminal. Commands that start with `sudo` ask for your password.
 
 ### 1. Check the graphics card driver
 
@@ -37,7 +50,7 @@ Run each command in a terminal. Commands starting with `sudo` ask for your passw
 nvidia-smi
 ```
 
-You should see a table with your graphics card. If the command is not found, install the NVIDIA driver with your distribution's tools ([Debian](https://wiki.debian.org/NvidiaGraphicsDrivers), [Ubuntu](https://ubuntu.com/server/docs/nvidia-drivers-installation)), then restart.
+A table describing your graphics card should appear. If the command is not found, install the NVIDIA driver with the tools of your distribution ([Debian](https://wiki.debian.org/NvidiaGraphicsDrivers), [Ubuntu](https://ubuntu.com/server/docs/nvidia-drivers-installation)), and then restart the computer.
 
 ### 2. Install the required tools
 
@@ -47,9 +60,9 @@ sudo apt install -y git ffmpeg curl
 curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-`uv` installs Python and the app's components. Close and reopen the terminal afterwards, then check that `uv --version` works.
+`uv` installs Python and the components of Mimizuku. Close and reopen the terminal, and then check that `uv --version` works.
 
-### 3. Download and install Mimizuku
+### 3. Download Mimizuku
 
 ```bash
 git clone https://github.com/equipedenuit/mimizuku ~/mimizuku
@@ -60,7 +73,7 @@ uv pip install --python .venv -r requirements.txt
 .venv/bin/python -c "import stable_whisper; stable_whisper.load_faster_whisper('large-v3')"
 ```
 
-This downloads about 7 GB, including the speech recognition model, and can take a while.
+This step downloads about 7 GB, including the speech recognition model, so it can take a while.
 
 ### 4. Start Mimizuku
 
@@ -69,45 +82,47 @@ cd ~/mimizuku
 ./run-server.sh
 ```
 
-Open **http://127.0.0.1:8780** in a browser on your computer. Add a podcast, a YouTube video, or a YouTube playlist with the **+** button of the **Library** tab, then press **Transcribe** on an episode or video. Stop the app with **Ctrl+C**. Step 8 makes it start automatically.
+Open **http://127.0.0.1:8780** in a browser on the same computer. In the **Library** tab, use the **+** button to add a podcast or a video, and then press **Transcribe** on an episode. To stop Mimizuku, press **Ctrl+C**. Step 8 makes it start on its own.
 
 ### 5. Add dictionaries
 
-Mimizuku uses dictionaries in Yomitan format (`.zip` files):
+Mimizuku reads dictionaries in the Yomitan format (`.zip` files):
 
-- Japanese → English: [Jitendex](https://jitendex.org/)
-- Other languages and monolingual dictionaries: [Yomitan dictionary list](https://yomitan.wiki/dictionaries/)
+- Japanese to English: [Jitendex](https://jitendex.org/)
+- Other languages and Japanese-only dictionaries: [the Yomitan dictionary list](https://yomitan.wiki/dictionaries/)
 
-In Mimizuku, open **Settings** (⚙️) → **Import Dictionary…**. You can import several dictionaries and reorder them on the same page.
+Open **Settings** with the gear button, and then choose **Import Dictionary…**. Import as many dictionaries as you like, and reorder them on the same page.
 
-### 6. Set up Anki (optional)
+### 6. Connect Anki (optional)
 
 1. Install [Anki](https://apps.ankiweb.net/) on your computer.
-2. In Anki, go to **Tools → Add-ons → Get Add-ons** and enter `2055492159` to install **AnkiConnect**. Restart Anki.
-3. Download `Lapis.apkg` from [Lapis](https://github.com/donkuri/lapis/releases/latest) and open it in Anki (**File → Import**). This adds the card type Mimizuku uses by default. You can use another note type instead (see below).
-4. For word pronunciations, also install **Local Audio Server for Yomichan** (code `1045800357`) and its audio files by following [its guide](https://github.com/Aquafina-water-bottle/local-audio-yomichan). Choose the MP3 version if you study on an iPhone.
+2. In Anki, open **Tools → Add-ons → Get Add-ons**, enter `2055492159` to install **AnkiConnect**, and restart Anki.
+3. Download `Lapis.apkg` from [Lapis](https://github.com/donkuri/lapis/releases/latest) and open it in Anki with **File → Import**. Lapis is the card type Mimizuku uses by default.
+4. For word pronunciations, install **Local Audio Server for Yomichan** (code `1045800357`) and its audio files by following [its guide](https://github.com/Aquafina-water-bottle/local-audio-yomichan). On an iPhone, choose the MP3 version.
 
-By default, cards use the Lapis note type and go to the **Podcasts** deck (podcasts) or the **YouTube** deck (videos). In **Settings → Anki** you can connect to another AnkiConnect address, and give podcasts and videos their own deck, note type, and fields. Each field is filled with a marker such as `{expression}`, `{sentence}`, `{sentence-audio}` or `{glossary}`, or with your own text. Anki must be open on your computer. If it is closed, cards are kept and sent as soon as it opens: the app shows how many are waiting, and their words are marked **Queued**. Sync Anki to review them on your phone.
+Cards go to the **Podcasts** deck or the **YouTube** deck. In **Settings → Anki**, you can choose other decks, another note type, and the content of each field.
 
-### 7. Access Mimizuku from your phone or another computer
+Anki must be open on the computer to receive cards. When it is closed, Mimizuku keeps the cards and sends them as soon as Anki opens. While Anki is open, new cards are also synced with AnkiWeb, so they reach your phone at its next sync.
 
-[Tailscale](https://tailscale.com/) connects your devices through a free private network, so you can use Mimizuku anywhere without exposing it to the internet.
+### 7. Use Mimizuku on your phone or another computer
+
+[Tailscale](https://tailscale.com/) links your devices through a free private network. Mimizuku then works anywhere, without being exposed to the internet.
 
 1. Create a free account on [tailscale.com](https://tailscale.com/).
-2. Install it on your computer and sign in using the link that appears:
+2. Install Tailscale on your computer, and sign in with the link that appears:
    ```bash
    curl -fsSL https://tailscale.com/install.sh | sh
    sudo tailscale up
    sudo tailscale set --operator=$USER
    ```
-3. Install the **Tailscale** app on your phone and sign in with the same account.
-4. Make Mimizuku available to your devices:
+3. Install the **Tailscale** app on your phone, and sign in with the same account.
+4. Share Mimizuku with your devices:
    ```bash
    tailscale serve --bg 8780
    ```
-   The first time, open the link it shows to enable HTTPS, then run the command again.
-5. Get your address with `tailscale serve status`. It looks like `https://my-pc.tail1234.ts.net/`.
-6. Open this address in a browser on any of your devices. On a phone, add it to your home screen: in **Safari** on iPhone (**Share → Add to Home Screen**) or in **Chrome** on Android (**⋮ → Add to Home screen**).
+   The first time, open the link that appears to enable HTTPS, and then run the command again.
+5. Run `tailscale serve status` to get your address. It looks like `https://my-pc.tail1234.ts.net/`.
+6. Open this address in a browser on any of your devices. On a phone, add it to the home screen: **Share → Add to Home Screen** in Safari on iPhone, or **⋮ → Add to Home screen** in Chrome on Android.
 
 ### 8. Start Mimizuku automatically
 
@@ -119,27 +134,28 @@ systemctl --user enable --now mimizuku
 loginctl enable-linger "$USER"
 ```
 
-Mimizuku now starts with your computer. Check it with `systemctl --user status mimizuku`.
+Mimizuku now starts with your computer. To check that it is running, use `systemctl --user status mimizuku`.
+
+## Tips
+
+- **Keyboard shortcuts.** In the player on a computer, **Space** plays or pauses, **←** and **→** move between lines, **L** loops the current line, and **T** shows or hides every translation.
+- **Translations and MAI-Transcribe-2** need an [OpenRouter](https://openrouter.ai) key, entered in **Settings**. A translated line costs a tiny fraction of a cent. MAI-Transcribe-2 costs about $0.10 per hour of audio, and the audio is sent to Microsoft.
+- **Disk space.** Episodes, videos, transcripts, favorites, and dictionaries are stored in `~/mimizuku/data/`. A 1080p video takes about 150 to 250 MB per 10 minutes. Delete an episode or a video with the trash button in the player, or remove a whole podcast from its page. Deleted podcast episodes do not come back when the feed refreshes.
+- **Graphics card.** Mimizuku only uses it while transcribing, and frees it 3 minutes after the last transcription.
 
 ## Troubleshooting
 
 | Problem | Solution |
 |---|---|
-| The phone cannot find the server | Make sure the Tailscale app is on, then turn it off and on again. |
+| The phone cannot reach Mimizuku | Check that the Tailscale app is on, and then turn it off and on again. |
 | The app does not respond | Check that the computer is on and that `systemctl --user status mimizuku` shows *active*. |
 | Tailscale does not start after a system update | Restart the computer. |
-| A transcription fails | See the log: `tail -50 ~/mimizuku/data/worker.log` |
-| A YouTube video fails to download | Update the downloader: `uv pip install --python ~/mimizuku/.venv -U yt-dlp yt-dlp-ejs`, then press **Retry**. |
-| “Anki is closed” when adding a card | Open Anki on your computer. The card is sent automatically. |
+| A transcription fails | Read the log with `tail -50 ~/mimizuku/data/worker.log`. |
+| A YouTube video does not download | Update the downloader with `uv pip install --python ~/mimizuku/.venv -U yt-dlp yt-dlp-ejs`, and then press **Retry**. |
+| A card shows **Queued** | Anki is closed. Open it on the computer, and the card is sent automatically. |
 
-## Good to know
-
-- The graphics card is only used during transcription and is released 3 minutes after the last one.
-- Episodes, videos, transcripts, favorite lines, and dictionaries are stored on your computer in `~/mimizuku/data/`. Your phone or browser only keeps your playback positions and speed.
-- A 1080p video takes roughly 150 to 250 MB per 10 minutes on your computer.
-- To free space, delete an episode or video with the 🗑 button in the player, or remove a whole podcast from its page. Deleted podcast episodes do not come back when the feed refreshes.
-- Restart: `systemctl --user restart mimizuku`. Logs: `journalctl --user -u mimizuku`.
+To restart Mimizuku, run `systemctl --user restart mimizuku`. To read its logs, run `journalctl --user -u mimizuku`.
 
 ## Credits and license
 
-Licensed under **GPL-3.0**. The definition display reuses code from Hachidori, GameSentenceMiner, Hoshi Reader and Yomitan (see `web/vendor/ATTRIBUTION.md`). App icon: [OpenMoji](https://openmoji.org/library/emoji-1F989/) owl (CC BY-SA 4.0), recolored.
+Mimizuku is licensed under **GPL-3.0**. The definition display reuses code from Hachidori, GameSentenceMiner, Hoshi Reader, and Yomitan (see `web/vendor/ATTRIBUTION.md`). The app icon is the [OpenMoji](https://openmoji.org/library/emoji-1F989/) owl (CC BY-SA 4.0), recolored.
