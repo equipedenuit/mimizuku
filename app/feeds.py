@@ -27,23 +27,23 @@ def resolve_feed_url(link):
     if "podcasts.apple.com" in link:
         m = re.search(r"/id(\d+)", link)
         if not m:
-            raise ValueError("this Apple Podcasts link has no podcast ID")
+            raise ValueError("This Apple Podcasts link has no podcast ID.")
         res = json.loads(_get(f"https://itunes.apple.com/lookup?id={m.group(1)}"))["results"]
         if not res or not res[0].get("feedUrl"):
-            raise ValueError("no RSS feed found for this Apple podcast")
+            raise ValueError("No public feed was found for this Apple podcast.")
         return res[0]["feedUrl"]
     if "open.spotify.com" in link:
         # Spotify exposes no RSS: find the same show by title in Apple's directory.
         page = _get(link).decode("utf-8", "replace")
         m = re.search(r'<meta[^>]+property="og:title"[^>]+content="([^"]*)"', page)
         if not m:
-            raise ValueError("podcast title not found on Spotify")
+            raise ValueError("The podcast title was not found on Spotify.")
         title = html.unescape(m.group(1)).strip()
         q = urllib.parse.quote(title)
         for r in json.loads(_get(f"https://itunes.apple.com/search?media=podcast&term={q}"))["results"]:
             if r.get("feedUrl") and r["collectionName"].strip() == title:
                 return r["feedUrl"]
-        raise ValueError(f"\"{title}\" seems to be a Spotify exclusive (no public RSS feed)")
+        raise ValueError(f"“{title}” seems to be a Spotify exclusive, without a public feed.")
     return link  # assume RSS
 
 
@@ -79,7 +79,7 @@ def refresh(feed_url):
     root = ET.fromstring(_get(feed_url))
     ch = root.find("channel")
     if ch is None:
-        raise ValueError("this link is not a podcast RSS feed")
+        raise ValueError("This link is not a podcast feed.")
     image = ch.find(f"{ITUNES}image")
     image = image.get("href") if image is not None else ch.findtext("image/url")
     with connect() as conn:
@@ -164,7 +164,7 @@ def add_youtube_video(link):
 
     vid = youtube_id(link)
     if not vid:
-        raise ValueError("this YouTube link has no video ID")
+        raise ValueError("This YouTube link has no video ID.")
     with yt_dlp.YoutubeDL({**YDL_OPTS, "noplaylist": True}) as ydl:
         info = ydl.extract_info(youtube_url(vid), download=False, process=False)
     upload = info.get("upload_date")  # YYYYMMDD
@@ -187,7 +187,7 @@ def add_youtube_playlist(list_id):
         info = ydl.extract_info(url, download=False)
     entries = [e for e in (info.get("entries") or []) if e and e.get("id")]
     if not entries:
-        raise ValueError("this playlist is empty or private")
+        raise ValueError("This playlist is empty or private.")
     thumbs = info.get("thumbnails") or []
     image = thumbs[-1]["url"] if thumbs else f"https://i.ytimg.com/vi/{entries[0]['id']}/hqdefault.jpg"
     feed_url = PLAYLIST_PREFIX + list_id
@@ -210,3 +210,19 @@ def refresh_all(log=print):
             refresh(url)
         except Exception as e:  # one broken feed must not stop the others
             log(f"refresh failed for {url}: {e}")
+
+
+def search_podcasts(query, limit=30):
+    """Podcasts matching `query` in the Apple Podcasts directory (Japanese store), with their RSS feed."""
+    if not query:
+        return []
+    q = urllib.parse.urlencode({"term": query, "media": "podcast", "country": "JP", "limit": limit})
+    with urllib.request.urlopen(f"https://itunes.apple.com/search?{q}", timeout=15) as r:
+        results = json.loads(r.read()).get("results", [])
+    with connect() as conn:
+        added = {row["feed_url"] for row in conn.execute("SELECT feed_url FROM podcasts")}
+    return [{"kind": "podcast", "title": p.get("collectionName") or "", "channel": p.get("artistName") or "",
+             "thumb": p.get("artworkUrl600") or p.get("artworkUrl100") or "", "url": p["feedUrl"],
+             "episodes": p.get("trackCount") or 0, "genre": p.get("primaryGenreName") or "",
+             "added": p["feedUrl"] in added}
+            for p in results if p.get("feedUrl")]

@@ -14,7 +14,7 @@ from fastapi import FastAPI, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import anki, db, dictionary, feeds, stats
+from . import anki, db, dictionary, favorites, feeds, stats
 from .db import AUDIO_DIR, DATA, DICT_DB_PATH, DICT_ZIP_DIR, ROOT, TRANSCRIPT_DIR, connect
 
 log = logging.getLogger("server")
@@ -138,7 +138,7 @@ def delete_episode(eid: str):
         if not e:
             raise HTTPException(404)
         if e["status"] in ("downloading", "transcribing"):
-            raise HTTPException(409, "this episode is being transcribed: try again in a moment")
+            raise HTTPException(409, "This episode is being transcribed. Try again in a moment.")
         if e["feed_url"] == feeds.YOUTUBE_FEED:  # a video added by hand: removed for good
             conn.execute("DELETE FROM episodes WHERE id=?", (eid,))
             # An empty YouTube list disappears from the library.
@@ -179,7 +179,7 @@ def episode(eid: str):
 def transcript(eid: str):
     path = TRANSCRIPT_DIR / f"{eid}.json"
     if not path.exists():
-        raise HTTPException(404, "not transcribed yet")
+        raise HTTPException(404, "This episode is not transcribed yet.")
     return FileResponse(path, media_type="application/json")
 
 
@@ -190,11 +190,33 @@ async def translate(eid: str, request: Request):
     try:
         return {"text": tr.translate_line(eid, index), "language": db.get_settings()["translation_language"]}
     except FileNotFoundError:
-        raise HTTPException(404, "not transcribed yet")
+        raise HTTPException(404, "This episode is not transcribed yet.")
     except ValueError as e:
         raise HTTPException(400, str(e))
     except Exception as e:
-        raise HTTPException(502, str(e))
+        raise HTTPException(503, str(e))  # not 502: the app reads 502 as an Anki answer
+
+
+@app.get("/api/episodes/{eid}/translations")
+def translations(eid: str):
+    """All cached translations of an episode, in the current translation language."""
+    from . import translate as tr
+    return tr.all_translations(eid)
+
+
+@app.post("/api/episodes/{eid}/translate-range")
+async def translate_range(eid: str, request: Request):
+    """Translate up to 20 lines from `start` in one request (the app calls it again for the rest)."""
+    from . import translate as tr
+    body = await request.json()
+    try:
+        return tr.translate_range(eid, int(body.get("start", -1)), int(body.get("count", tr.BATCH_SIZE)))
+    except FileNotFoundError:
+        raise HTTPException(404, "This episode is not transcribed yet.")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        raise HTTPException(503, str(e))
 
 
 @app.post("/api/episodes/{eid}/transcribe")
@@ -215,10 +237,61 @@ def audio(eid: str):
         with connect() as conn:
             e = conn.execute("SELECT audio_url FROM episodes WHERE id=?", (eid,)).fetchone()
         if not e or feeds.is_youtube(e["audio_url"] or ""):
-            raise HTTPException(404, "not downloaded yet")  # YouTube can't be streamed directly
+            raise HTTPException(404, "This video is not downloaded yet.")  # YouTube can't be streamed directly
         return RedirectResponse(e["audio_url"])  # not downloaded yet: stream from the podcast host
     # FileResponse answers Range requests, which iOS Safari needs to play and seek audio.
     return FileResponse(path, media_type=mimetypes.guess_type(path.name)[0] or "audio/mp4")
+
+
+# ---------- favorite lines ----------
+
+@app.get("/api/favorites")
+def favorite_list(episode: str = ""):
+    return favorites.list_all(episode or None)
+
+
+@app.post("/api/favorites")
+async def favorite_add(request: Request):
+    body = await request.json()
+    try:
+        return favorites.add(str(body.get("episode_id", "")), int(body.get("index", -1)))
+    except FileNotFoundError:
+        raise HTTPException(404, "The transcript or audio of this episode is not on this computer.")
+    except (KeyError, ValueError):
+        raise HTTPException(400, "No such line.")
+
+
+@app.delete("/api/favorites/{fid}")
+def favorite_delete(fid: int):
+    favorites.delete(fid)
+    return {"ok": True}
+
+
+@app.get("/api/favorites/{fid}/audio")
+def favorite_audio(fid: int):
+    path = favorites.clip_path(fid)
+    if not path.exists():
+        raise HTTPException(404)
+    return FileResponse(path, media_type="audio/mpeg")
+
+
+def _favorite_call(fn, fid):
+    try:
+        return fn(fid)
+    except KeyError:
+        raise HTTPException(404)
+    except Exception as e:
+        raise HTTPException(503, str(e))
+
+
+@app.post("/api/favorites/{fid}/translate")
+def favorite_translate(fid: int):
+    return {"text": _favorite_call(favorites.translation, fid)}
+
+
+@app.post("/api/favorites/{fid}/breakdown")
+def favorite_breakdown(fid: int):
+    return _favorite_call(favorites.breakdown, fid)
 
 
 # ---------- dictionary ----------
@@ -284,10 +357,10 @@ _import_state = {"running": False, "message": ""}
 @app.post("/api/dictionaries/import")
 async def import_dictionary(file: UploadFile):
     if _import_state["running"]:
-        raise HTTPException(409, "an import is already running")
+        raise HTTPException(409, "A dictionary import is already running.")
     name = Path(file.filename or "dictionary.zip").name
     if not name.lower().endswith(".zip"):
-        raise HTTPException(400, "please choose a Yomitan dictionary .zip file")
+        raise HTTPException(400, "Choose a Yomitan dictionary file (.zip).")
     dest = DICT_ZIP_DIR / name
     with open(dest, "wb") as f:
         shutil.copyfileobj(file.file, f)
@@ -332,9 +405,18 @@ def _public_settings():
     s = db.get_settings()
     s["anki_formats"] = json.loads(s["anki_formats"])
     s["anki_allow_duplicates"] = s["anki_allow_duplicates"] == "1"
+    s["anki_auto_sync"] = s["anki_auto_sync"] == "1"
     s["anki_key"] = "set" if s["anki_key"] else ""  # never send the keys back to the browser
     s["openrouter_key"] = "set" if s["openrouter_key"] else ""
     return s
+
+
+@app.get("/api/podcast-search")
+def podcast_search(q: str):
+    try:
+        return {"items": feeds.search_podcasts(q.strip())}
+    except Exception as e:
+        raise HTTPException(503, f"The podcast search failed: {e}")
 
 
 @app.get("/api/yt/search")
@@ -345,7 +427,7 @@ def yt_search(q: str, kind: str = "videos"):
     except ValueError as e:
         raise HTTPException(400, str(e))
     except Exception as e:
-        raise HTTPException(502, f"YouTube search failed: {e}")
+        raise HTTPException(503, f"The YouTube search failed: {e}")
 
 
 @app.get("/api/yt/channel/{channel_id}")
@@ -356,7 +438,7 @@ def yt_channel(channel_id: str, tab: str = "playlists"):
     except ValueError as e:
         raise HTTPException(400, str(e))
     except Exception as e:
-        raise HTTPException(502, f"Could not load this channel: {e}")
+        raise HTTPException(503, f"Could not load this channel: {e}")
 
 
 @app.get("/api/settings")
@@ -372,7 +454,7 @@ async def put_settings(request: Request):
             if not isinstance(v, dict) or not all(isinstance(f, dict) for f in v.values()):
                 raise HTTPException(400, "anki_formats must be an object")
             values[k] = json.dumps(v, ensure_ascii=False)
-        elif k == "anki_allow_duplicates":
+        elif k in ("anki_allow_duplicates", "anki_auto_sync"):
             values[k] = "1" if v else "0"
         elif k in ("anki_key", "openrouter_key"):
             values[k] = str(v).strip()  # may be empty: removes the key
@@ -395,9 +477,9 @@ async def anki_check(request: Request):
 
 @app.post("/api/anki/known")
 async def anki_known(request: Request):
-    """Which of these words already have a note in Anki, and in which decks."""
+    """Which of these words already have a note in Anki (and in which decks), or a card waiting in the queue."""
     words = [str(w) for w in (await request.json()).get("words", [])][:50]
-    return anki.known_words(words)
+    return {"known": anki.known_words(words), "queued": anki.queued_words(words)}
 
 
 @app.get("/api/anki/catalog")
@@ -406,7 +488,7 @@ def anki_catalog():
     try:
         return {"decks": sorted(anki.invoke("deckNames")), "models": sorted(anki.invoke("modelNames"))}
     except Exception as e:
-        raise HTTPException(503, f"Anki is not reachable: {e}")
+        raise HTTPException(503, f"Anki is not reachable ({e}).")
 
 
 @app.get("/api/anki/fields")
@@ -414,7 +496,7 @@ def anki_fields(model: str):
     try:
         names = anki.invoke("modelFieldNames", modelName=model)
     except anki.AnkiUnavailable as e:
-        raise HTTPException(503, f"Anki is not reachable: {e}")
+        raise HTTPException(503, f"Anki is not reachable ({e}).")
     except Exception as e:
         raise HTTPException(400, str(e))
     return {"model": model, "fields": anki.guess_fields(model, names)}
@@ -425,11 +507,15 @@ async def add_card(request: Request):
     card = await request.json()
     required = ("episode_id", "start", "end", "expression", "reading", "sentence_html", "glossary_html")
     if any(k not in card for k in required):
-        raise HTTPException(400, "incomplete card")
+        raise HTTPException(400, "The card is incomplete.")
     # The deck is chosen now, from the user's settings, so a queued card keeps it.
     with connect() as conn:
-        row = conn.execute("SELECT audio_url FROM episodes WHERE id=?", (card["episode_id"],)).fetchone()
-    youtube = bool(row) and feeds.is_youtube(row["audio_url"] or "")
+        if card.get("favorite_id"):
+            row = conn.execute("SELECT youtube FROM favorites WHERE id=?", (card["favorite_id"],)).fetchone()
+            youtube = bool(row) and bool(row["youtube"])
+        else:
+            row = conn.execute("SELECT audio_url FROM episodes WHERE id=?", (card["episode_id"],)).fetchone()
+            youtube = bool(row) and feeds.is_youtube(row["audio_url"] or "")
     card["format"] = anki.card_format("youtube" if youtube else "podcast")
     status_, detail = anki.enqueue(card)
     code = 200 if status_ in ("added", "pending") else 502

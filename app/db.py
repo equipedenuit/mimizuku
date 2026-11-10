@@ -10,6 +10,7 @@ DICT_DB_PATH = DATA / "dictionaries.db"
 AUDIO_DIR = DATA / "audio"
 TRANSCRIPT_DIR = DATA / "transcripts"
 DICT_ZIP_DIR = DATA / "dict-zips"
+FAVORITE_DIR = DATA / "favorites"   # audio clip (and video frame) of each favorite line
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS podcasts (
@@ -46,6 +47,19 @@ CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS favorites (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, -- never reused: a queued Anki card may point to a deleted one
+    created_at REAL NOT NULL,
+    episode_id TEXT NOT NULL, seg_index INTEGER NOT NULL,
+    start REAL NOT NULL, "end" REAL NOT NULL,
+    text TEXT NOT NULL,
+    context TEXT NOT NULL,             -- JSON {"before": [...], "after": [...]}: lines around it
+    episode_title TEXT, podcast_title TEXT,
+    youtube INTEGER NOT NULL DEFAULT 0,
+    translation TEXT, translation_lang TEXT,
+    breakdown TEXT, breakdown_lang TEXT, -- JSON from translate.breakdown()
+    UNIQUE (episode_id, start)
+);
 CREATE TABLE IF NOT EXISTS anki_queue (
     id INTEGER PRIMARY KEY,
     created_at REAL NOT NULL,
@@ -66,7 +80,7 @@ def connect(path=DB_PATH):
 
 
 def init():
-    for d in (AUDIO_DIR, TRANSCRIPT_DIR, DICT_ZIP_DIR):
+    for d in (AUDIO_DIR, TRANSCRIPT_DIR, DICT_ZIP_DIR, FAVORITE_DIR):
         d.mkdir(parents=True, exist_ok=True)
     with connect() as conn:
         conn.executescript(SCHEMA)
@@ -74,6 +88,9 @@ def init():
         cols = {r["name"] for r in conn.execute("PRAGMA table_info(episodes)")}
         if "deleted" not in cols:
             conn.execute("ALTER TABLE episodes ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0")
+        # Word timings of favorite lines (JSON [[seconds into the clip, word], ...]), for highlighting.
+        if "words" not in {r["name"] for r in conn.execute("PRAGMA table_info(favorites)")}:
+            conn.execute("ALTER TABLE favorites ADD COLUMN words TEXT")
 
 
 # Default note format: Lapis (https://github.com/donkuri/lapis). Values are templates using
@@ -103,6 +120,7 @@ SETTING_DEFAULTS = {
     "anki_formats": json.dumps(DEFAULT_ANKI_FORMATS, ensure_ascii=False),
     "anki_tags": "Mimizuku",
     "anki_allow_duplicates": "0",
+    "anki_auto_sync": "1",                # sync with AnkiWeb after adding cards, so they reach the phone
     "dict_colors": "{}",
     "transcription_engine": "whisper",     # "whisper" (local GPU) or "mai" (MAI-Transcribe-2 online)
     "openrouter_key": "",                  # OpenRouter API key (MAI-Transcribe and translations)

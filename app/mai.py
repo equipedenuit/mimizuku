@@ -29,7 +29,7 @@ def _compressed_mp3(path, duration):
 def transcribe(path, api_key, duration=None):
     """Returns (segments in Mimizuku's transcript format, cost in dollars)."""
     if not api_key:
-        raise RuntimeError("MAI-Transcribe needs an OpenRouter API key (Settings → Transcription)")
+        raise RuntimeError("MAI-Transcribe needs an OpenRouter API key. Add it in Settings → Transcription.")
     body = {
         "model": MODEL, "language": "ja", "response_format": "verbose_json",
         "timestamp_granularities": ["word", "segment"],

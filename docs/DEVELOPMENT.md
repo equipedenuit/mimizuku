@@ -6,7 +6,7 @@ Small things that are easy to get wrong when changing the app.
 - **Restart after Python changes:** `systemctl --user restart mimizuku` (or stop and start `./run-server.sh`).
 - **iPhone home-screen apps only read the name, icon and status-bar style when they are added.** To see a change to those, delete the icon and add it again from Safari.
 - **The page itself never scrolls; `#view` does.** If the whole page scrolls, some browsers (DuckDuckGo) shrink their toolbar and the page slides under the clock.
-- **Safari on iOS 26 blurs a band under the clock.** The top bar is pushed below it (`padding-top: max(10px, safe-top + 26px)` in `style.css`) so the title isn't smeared.
+- **Safari on iOS 26 blurs a band under the clock.** The top bar is pushed below it (`padding-top: max(10px, safe-top + 26px)` in `style.css`) so the title is not smeared.
 - **Word pronunciations** come from the "Local Audio Server for Yomichan" Anki add-on (`127.0.0.1:5050`). Files are often Opus, so they are converted to MP3 for AnkiMobile.
 - If your Tailscale network name changes, run `tailscale serve reset` and then `tailscale serve --bg 8780` again.
 - **The worker keeps old code** until it idles out. After changing `app/worker.py`, `app/mai.py` or `app/feeds.py`, stop it: `pgrep -f '^.*/\.venv/bin/python -W ignore -m app[.]worker' | xargs -r kill` (the `[.]` keeps `pgrep` from matching its own shell).
@@ -14,6 +14,9 @@ Small things that are easy to get wrong when changing the app.
 - **Dictionary colors belong to the dictionary, not to its position.** A new dictionary gets the next free color from `DICT_COLORS` (`app/db.py`) the first time it is seen, stored in the `dict_colors` setting.
 - **Dictionary text sizes are normalized in the browser** (`normalizeSizes` in `app.js`): enlargements are capped at 1em, then each dictionary's main text is measured and scaled to 16 px, ignoring examples, tags and furigana.
 - **Secrets stay on the server.** `anki_key` and `openrouter_key` are returned as `"set"` by `GET /api/settings`, never in clear.
+- **UI text follows the KDE guidelines** ([Text and labels](https://develop.kde.org/hig/text_and_labels/), [English usage](https://l10n.kde.org/docs/doc-primer/guidelines-english-usage.html)): Title Case for buttons and page titles, sentence case for notifications and messages, no contractions, no “you” in the interface. Icon-only buttons get their label as a tooltip through `iconBtn`, and `setLabel` keeps both in sync.
+- **Navigation bar** (`NAV` and `updateNav` in `app.js`): Library, Search, Favorites, and Statistics. It sits at the bottom on a phone and on the left from 900 px wide, and it is hidden in the player. Pages in it use `pageHeader` (large title, no Back button); other pages use `settingsHeader`.
+- **Computer screens**: from 900 px wide, the dictionary is a side panel and the top bar lines up with the page; from 1000 px, the video player puts the video on the left and the transcript on the right. Player shortcuts are set up in `playerPage` (`withKey`).
 - **Mikan data is read-only.** `app/mikan.py` copies the extension's LevelDB files to a temporary folder before reading them; never write to them.
 
 ## Project structure
@@ -28,7 +31,8 @@ Small things that are easy to get wrong when changing the app.
 | `app/ytbrowse.py` | In-app YouTube search and channel pages (yt-dlp flat extraction, 10-minute cache). |
 | `app/dictionary.py` | Yomitan dictionary import and lookup, with Sudachi for dictionary forms. |
 | `app/anki.py` | Notes through AnkiConnect, per-source deck / note type / field markers (`{expression}`, `{sentence-audio}`, `{picture}`…), "already in Anki" check, sentence clips and video frames cut with ffmpeg, queue while Anki is closed. |
-| `app/translate.py` | On-demand line translation through OpenRouter (default model Claude Haiku), cached in the `translations` table. |
+| `app/translate.py` | On-demand line translation and line breakdown (chunks, grammar, spoken-Japanese notes) through OpenRouter (default model Claude Haiku, reasoning off). Translations are cached in the `translations` table. |
+| `app/favorites.py` | Favorite lines: each keeps its own audio clip (and video frame) in `data/favorites/`, its context lines and titles, so it stays playable, translatable and usable for Anki after its episode is deleted. |
 | `app/stats.py` | Immersion tracker: listening time (`activity`), lookups and cards per day / week / month / year, streak, heatmap. |
 | `app/mikan.py` | Imports YouTube watch time from the Mikan browser extension (minimal LevelDB reader). |
 | `web/` | The phone app (plain HTML, CSS and JavaScript, no build step). `glossary.css` renders Yomitan structured content. |

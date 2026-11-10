@@ -58,7 +58,7 @@ def _mark_added(items):
 
 def search(query, kind):
     if kind not in SEARCH_FILTER:
-        raise ValueError("kind must be videos, playlists or channels")
+        raise ValueError("The search kind must be videos, playlists, or channels.")
     url = f"https://www.youtube.com/results?search_query={urllib.parse.quote(query)}&sp={SEARCH_FILTER[kind]}"
     info = _extract(url)
     return _mark_added([_item(e) for e in (info.get("entries") or []) if e and e.get("id")])
@@ -66,7 +66,7 @@ def search(query, kind):
 
 def channel(channel_id, tab):
     if tab not in ("playlists", "videos"):
-        raise ValueError("tab must be playlists or videos")
+        raise ValueError("The channel tab must be playlists or videos.")
     info = _extract(f"https://www.youtube.com/channel/{channel_id}/{tab}")
     title = info.get("channel") or info.get("uploader") or info.get("title") or ""
     # Inside a channel page, yt-dlp's per-entry "channel" is not the channel's name: use the page's.

@@ -142,7 +142,7 @@ def _transcribe_mai(self, ep, audio_path):
     set_status(ep["id"], "transcribing", progress=0.5)
     segments, cost = mai.transcribe(audio_path, db.get_settings()["openrouter_key"], ep.get("duration"))
     if not segments:
-        raise RuntimeError("MAI-Transcribe returned no text")
+        raise RuntimeError("MAI-Transcribe returned no text.")
     log.info("%s: MAI-Transcribe, cost $%s", ep["title"], cost)
     _write_transcript(ep, mai.MODEL, segments)
     return len(segments)

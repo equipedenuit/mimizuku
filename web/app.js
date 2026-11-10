@@ -68,9 +68,30 @@ const ICON = {
   loop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/><text x="12" y="14.5" font-size="7" font-weight="800" text-anchor="middle" fill="currentColor" stroke="none">1</text></svg>',
   up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>',
   down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+  library: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="4.5" height="16" rx="1"/><rect x="10" y="4" width="4.5" height="16" rx="1"/><path d="M17 5.2l3.4-.9 3 13.6-3.4.9z" transform="translate(-1.5 .4)"/></svg>',
+  star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3.2l2.7 5.5 6 .9-4.35 4.25 1.03 6-5.38-2.83-5.38 2.83 1.03-6L3.3 9.6l6-.9z"/></svg>',
+  starFill: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3.2l2.7 5.5 6 .9-4.35 4.25 1.03 6-5.38-2.83-5.38 2.83 1.03-6L3.3 9.6l6-.9z"/></svg>',
+  breakdown: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12h-8M21 6H8M21 18h-8M3 6v4a2 2 0 0 0 2 2h3M3 10v6a2 2 0 0 0 2 2h3"/></svg>',
+  open: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
   trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>',
 };
-const iconBtn = (name, label, onclick, cls = "") => h("button", { class: `icon-btn ${cls}`, "aria-label": label, html: ICON[name], onclick });
+// Icon-only buttons: the label is read by screen readers and shown as a tooltip with a mouse.
+const iconBtn = (name, label, onclick, cls = "") => h("button", { class: `icon-btn ${cls}`, "aria-label": label, title: label, html: ICON[name], onclick });
+// A button with an icon and a visible label, for actions an icon alone does not explain.
+const pillBtn = (name, label, onclick) => h("button", { class: "pill-btn", onclick }, h("span", { class: "pill-icon", html: ICON[name] }), label);
+function setLabel(btn, label) {
+  btn.setAttribute("aria-label", label);
+  btn.title = btn.dataset.key ? `${label} (${btn.dataset.key})` : label;
+}
+// Give a button a keyboard shortcut: shown in its tooltip and announced to screen readers.
+function withKey(btn, key, ariaKey = key) {
+  btn.dataset.key = key;
+  btn.setAttribute("aria-keyshortcuts", ariaKey);
+  setLabel(btn, btn.getAttribute("aria-label"));
+  return btn;
+}
+const typing = (e) => e.target.closest?.("input, select, textarea, [contenteditable]") || e.ctrlKey || e.metaKey || e.altKey;
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#sheet").hidden) closeSheet(); });
 
 // ---------------------------------------------------------------- dictionaries (shared)
 const dicts = { byTitle: new Map(), loaded: false };
@@ -95,11 +116,11 @@ async function loadDictionaries() {
 
 function resolveMedia({ dictionary, path }) {
   const d = dicts.byTitle.get(dictionary);
-  if (!d) return Promise.reject(new Error("dictionnaire inconnu"));
+  if (!d) return Promise.reject(new Error("Unknown dictionary"));
   const key = `${d.id}:${path}`;
   if (!mediaCache.has(key)) {
     mediaCache.set(key, fetch(`/api/dict/${d.id}/file?path=${encodeURIComponent(path)}`)
-      .then((r) => { if (!r.ok) throw new Error("image introuvable"); return r.blob(); })
+      .then((r) => { if (!r.ok) throw new Error("Image not found"); return r.blob(); })
       .then((b) => URL.createObjectURL(b)));
   }
   return mediaCache.get(key);
@@ -122,12 +143,30 @@ function renderGlossary(def, layout) {
   return content;
 }
 
+// ---------------------------------------------------------------- navigation bar
+// Main sections: at the bottom on a phone, on the left on a computer, hidden in the player.
+const NAV = [["library", "#/", "Library"], ["search", "#/yt", "Search"], ["star", "#/favorites", "Favorites"], ["stats", "#/stats", "Statistics"]];
+const navBar = h("nav", { id: "navbar", "aria-label": "Main" }, ...NAV.map(([icon, hash, label]) =>
+  h("a", { class: "nav-item", href: hash, dataset: { hash } }, h("span", { class: "nav-icon", html: ICON[icon] }), h("span", { class: "nav-label" }, label))));
+document.body.append(navBar);
+const SECTION_OF = { "": "#/", podcast: "#/", yt: "#/yt", "yt-channel": "#/yt", favorites: "#/favorites", stats: "#/stats" };
+function updateNav(page) {
+  const shown = page !== "episode";
+  navBar.hidden = !shown;
+  document.body.classList.toggle("has-nav", shown);
+  const current = SECTION_OF[page ?? ""];
+  for (const a of navBar.children) {
+    if (a.dataset.hash === current) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  }
+}
+
 // ---------------------------------------------------------------- router
 let cleanup = null;
 async function route() {
   if (cleanup) { cleanup(); cleanup = null; }
   closeSheet(true);
   const [, page, id] = location.hash.split("/");
+  updateNav(page);
   view.replaceChildren();
   view.scrollTop = 0;
   try {
@@ -137,11 +176,12 @@ async function route() {
     else if (page === "anki") await ankiPage();
     else if (page === "yt") await ytSearchPage();
     else if (page === "stats") await statsPage();
+    else if (page === "favorites") await favoritesPage();
     else if (page === "yt-channel") await ytChannelPage(id);
     else if (page === "anki-format" && id in FORMAT_NAMES) await ankiFormatPage(id);
     else await libraryPage();
   } catch (e) {
-    view.replaceChildren(h("div", { class: "page" }, h("p", { class: "empty" }, `Could not load: ${e.message}`)));
+    view.replaceChildren(h("div", { class: "page" }, h("p", { class: "empty" }, `Could not load this page: ${e.message}`)));
   }
 }
 window.addEventListener("hashchange", route);
@@ -150,7 +190,7 @@ window.addEventListener("hashchange", route);
 async function libraryPage() {
   document.title = "Mimizuku";
   const podcasts = await api("/api/podcasts");
-  const input = h("input", { class: "field", type: "url", placeholder: "Podcast, YouTube video or playlist link", autocomplete: "off" });
+  const input = h("input", { class: "field", type: "url", placeholder: "Paste a podcast, video, or playlist link", autocomplete: "off" });
   const addBtn = h("button", { class: "btn", type: "submit" }, "Add");
   const form = h("form", {
     class: "add-form", hidden: podcasts.length > 0,
@@ -172,7 +212,7 @@ async function libraryPage() {
   const isVideo = (p) => (p.feed_url || "").startsWith("youtube:");
   const channel = (p) => (isVideo(p) && p.feed_url !== "youtube:videos" ? p.author : "") || "";
   const SORTS = {
-    added: ["Recent", (a, b) => b.id - a.id],
+    added: ["Recently added", (a, b) => b.id - a.id],
     name: ["Name", (a, b) => (a.title || "").localeCompare(b.title || "", "ja")],
     channel: ["Channel", (a, b) => channel(a).localeCompare(channel(b), "ja") || (a.title || "").localeCompare(b.title || "", "ja")],
     progress: ["Progress", (a, b) => (b.transcribed || 0) - (a.transcribed || 0) || b.id - a.id],
@@ -191,28 +231,26 @@ async function libraryPage() {
         h("div", { class: "pc-title" }, p.title || "Untitled"),
         channel(p) ? h("div", { class: "pc-channel" }, channel(p)) : null,
         h("div", { class: "pc-meta" }, `${p.transcribed || 0} transcribed · ${p.episodes} ${p.episodes === 1 ? (isVideo(p) ? "video" : "episode") : (isVideo(p) ? "videos" : "episodes")}`))));
-    if (!shown.length) grid.append(h("p", { class: "empty grid-empty" }, tab === "videos" ? "No videos yet. Add a YouTube video or playlist with +." : "No podcasts yet. Add one with +."));
+    if (!shown.length) grid.append(h("p", { class: "empty grid-empty" }, tab === "videos" ? "No videos yet. To add a YouTube video or playlist, use the + button." : "No podcasts yet. To add one, use the + button."));
   };
   const tabBtn = (id, label) => h("button", { class: tab === id ? "on" : "", onclick: (e) => {
     tab = id; store.set("libTab", id);
     e.currentTarget.parentElement.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === e.currentTarget));
     renderGrid();
   } }, label, h("span", { class: "seg-count" }, String(counts[id])));
-  const sortSelect = h("select", { class: "field sort-select", "aria-label": "Sort" },
+  const sortSelect = h("select", { class: "field sort-select", "aria-label": "Sort By" },
     ...Object.entries(SORTS).map(([id, [label]]) => h("option", { value: id, selected: id === sort }, label)));
   sortSelect.addEventListener("change", () => { sort = sortSelect.value; store.set("libSort", sort); renderGrid(); });
   const bar = h("div", { class: "lib-bar" }, h("div", { class: "lib-tabs" }, tabBtn("podcasts", "Podcasts"), tabBtn("videos", "Videos")), sortSelect);
   renderGrid();
 
   view.append(
-    h("header", { class: "topbar" },
+    h("header", { class: "topbar wide" },
       h("h1", {}, "Library"),
-      iconBtn("stats", "Stats", () => (location.hash = "#/stats")),
-      iconBtn("search", "Search YouTube", () => (location.hash = "#/yt")),
-      iconBtn("plus", "Add a podcast or video", () => { form.hidden = !form.hidden; if (!form.hidden) input.focus(); }),
-      iconBtn("gear", "Settings", () => (location.hash = "#/settings"))),
-    h("div", { class: "page" }, form,
-      podcasts.length ? [bar, grid] : h("p", { class: "empty" }, "Add a podcast (Spotify, Apple Podcasts or RSS link), a YouTube video or a whole YouTube playlist.")));
+      iconBtn("plus", "Add Podcast or Video", () => { form.hidden = !form.hidden; if (!form.hidden) input.focus(); }),
+      iconBtn("gear", "Open Settings", () => (location.hash = "#/settings"))),
+    h("div", { class: "page wide" }, form,
+      podcasts.length ? [bar, grid] : h("p", { class: "empty" }, "Add a podcast with its Spotify, Apple Podcasts, or feed link, or add a YouTube video or a whole playlist.")));
 }
 
 // ---------------------------------------------------------------- podcast page
@@ -232,7 +270,7 @@ async function podcastPage(pid) {
   let offset = 0;
   const PAGE = 50;
   const list = h("div");
-  const more = h("button", { class: "btn secondary more", hidden: true }, "More episodes");
+  const more = h("button", { class: "btn secondary more", hidden: true }, "Show More Episodes");
   const rows = new Map();
   let isPlaylist = false; // YouTube playlists have no dates: their videos are listed in playlist order
 
@@ -272,13 +310,13 @@ async function podcastPage(pid) {
       iconBtn("back", "Back", () => (location.hash = "#/")),
       h("div", { class: "title-sm" }, h("div", { class: "t1" }, p.title)),
       h("div", { class: "topbar-actions" },
-        p.feed_url === "youtube:videos" ? null : iconBtn("refresh", "Refresh", async () => {
+        p.feed_url === "youtube:videos" ? null : iconBtn("refresh", "Refresh Feed", async () => {
           await api(`/api/podcasts/${pid}/refresh`, { method: "POST" });
           toast("Feed refreshed");
           route();
         }),
-        iconBtn("trash", "Remove from library", async () => {
-          if (!confirm(`Remove “${p.title}” from your library? Its downloaded episodes and transcripts will be deleted from your computer.`)) return;
+        iconBtn("trash", "Remove from Library", async () => {
+          if (!confirm(`Remove “${p.title}” from the library? Its downloaded episodes and transcripts will be deleted from this computer.`)) return;
           await api(`/api/podcasts/${pid}`, { method: "DELETE" });
           toast("Removed from library", 1600);
           location.hash = "#/";
@@ -317,7 +355,9 @@ videoEl.playsInline = true;
 videoEl.setAttribute("playsinline", "");
 videoEl.addEventListener("click", () => (videoEl.paused ? videoEl.play() : videoEl.pause()));
 let audio = audioEl;
-const player = { ep: null, segs: [], active: -1, follow: true, loop: false, raf: 0 };
+// loopIdx is the line being looped: fixed when the loop starts or you move to another line, so a
+// line that ends exactly where the next one starts doesn't hand the loop over to the next line.
+const player = { ep: null, segs: [], active: -1, follow: true, loop: false, loopIdx: -1, raf: 0, showAll: false, trRun: 0 };
 const SPEEDS = [0.75, 0.9, 1, 1.25, 1.5];
 
 function segIndexAt(t) {
@@ -336,6 +376,7 @@ async function playerPage(eid) {
   player.segs = [];
   player.active = -1;
   player.follow = true;
+  player.loop = false; player.loopIdx = -1; // the loop button starts off on every page
   document.title = ep.title;
   const isVideo = ep.media === "video";
   const media = isVideo ? videoEl : audioEl;
@@ -344,35 +385,60 @@ async function playerPage(eid) {
 
   const transcript = h("div", { class: "transcript" });
   const videoBox = isVideo ? h("div", { class: "video-box" }, videoEl) : null;
-  const followPill = h("button", { class: "follow-pill", hidden: true, onclick: () => { player.follow = true; followPill.hidden = true; scrollToActive(true); } }, "Back to current line");
+  const followPill = h("button", { class: "follow-pill", hidden: true, onclick: () => { player.follow = true; followPill.hidden = true; scrollToActive(true); } }, "Back to Current Line");
   const scrubber = h("input", { class: "scrubber", type: "range", min: 0, max: 1000, value: 0, step: 1, "aria-label": "Position" });
   const tCur = h("span", {}, "0:00"), tDur = h("span", {}, fmtDur(ep.duration) ? fmtTime(ep.duration) : "0:00");
   const playBtn = iconBtn("play", "Play", () => (audio.paused ? audio.play() : audio.pause()), "play-btn");
   let speed = store.get("speed", 1);
-  const speedBtn = h("button", { class: "icon-btn speed-btn", "aria-label": "Speed" }, `${speed}×`);
-  const loopBtn = iconBtn("loop", "Loop sentence", () => {
+  const speedBtn = h("button", { class: "icon-btn speed-btn", "aria-label": "Change Speed" }, `${speed}×`);
+  const loopBtn = iconBtn("loop", "Loop Line", () => {
     player.loop = !player.loop;
+    player.loopIdx = player.loop ? segIndexAt(audio.currentTime) : -1;
     loopBtn.classList.toggle("toggle-on", player.loop);
-    toast(player.loop ? "Sentence loop on" : "Sentence loop off", 1400);
+    toast(player.loop ? "Line loop on" : "Line loop off", 1400);
   });
+  // Keyboard shortcuts on a computer: Space plays or pauses, the arrows move between lines,
+  // L loops the line and T shows or hides every translation.
+  withKey(playBtn, "Space");
+  withKey(loopBtn, "L");
+  const onKey = (e) => {
+    if (typing(e) || !$("#sheet").hidden) return;
+    const action = { " ": () => playBtn.click(), ArrowLeft: () => stepSentence(-1), ArrowRight: () => stepSentence(1),
+      l: () => loopBtn.click(), L: () => loopBtn.click(), t: () => trAllBtn.click(), T: () => trAllBtn.click() }[e.key];
+    if (!action) return;
+    e.preventDefault();
+    action();
+  };
+  document.addEventListener("keydown", onKey);
+  document.body.classList.add("in-player"); // notifications then stay above the player controls
   speedBtn.onclick = () => {
     speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length] ?? 1;
     audio.playbackRate = speed; speedBtn.textContent = `${speed}×`; store.set("speed", speed);
   };
 
+  // Translate every line (for a hard video: watch it with translations first, then without).
+  const trAllKey = `trAll:${eid}`;
+  const trAllBtn = iconBtn("translate", "Show All Translations", () => {
+    if (player.showAll) { hideAllTranslations(trAllBtn); store.set(trAllKey, false); }
+    else { showAllTranslations(ep.id, trAllBtn); store.set(trAllKey, true); }
+  });
+  withKey(trAllBtn, "T");
+  player.showAll = false;
+
   view.append(h("div", { class: isVideo ? "player has-video" : "player" },
     h("header", { class: "topbar" },
       iconBtn("back", "Back", () => (location.hash = `#/podcast/${ep.podcast_id}`)),
       h("div", { class: "title-sm" }, h("div", { class: "t1" }, ep.title), h("div", { class: "t2" }, ep.podcast.title)),
-      iconBtn("trash", isVideo ? "Delete video" : "Delete episode", () => deleteEpisode(ep, isVideo))),
+      trAllBtn,
+      iconBtn("trash", isVideo ? "Delete Video" : "Delete Episode", () => deleteEpisode(ep, isVideo))),
     videoBox, transcript, followPill,
     h("div", { class: "controls" },
       scrubber, h("div", { class: "times" }, tCur, tDur),
       h("div", { class: "buttons" },
         speedBtn,
-        iconBtn("prev", "Previous sentence", () => stepSentence(-1)),
+        withKey(iconBtn("prev", "Previous Line", () => stepSentence(-1)), "Left Arrow", "ArrowLeft"),
         playBtn,
-        iconBtn("next", "Next sentence", () => stepSentence(1)),
+        withKey(iconBtn("next", "Next Line", () => stepSentence(1)), "Right Arrow", "ArrowRight"),
         loopBtn))));
 
   // --- audio
@@ -400,11 +466,14 @@ async function playerPage(eid) {
 
   let seeking = false;
   scrubber.addEventListener("input", () => { seeking = true; tCur.textContent = fmtTime(scrubber.value / 1000 * (audio.duration || 0)); });
-  scrubber.addEventListener("change", () => { audio.currentTime = scrubber.value / 1000 * (audio.duration || 0); seeking = false; player.follow = true; followPill.hidden = true; });
+  scrubber.addEventListener("change", () => {
+    audio.currentTime = scrubber.value / 1000 * (audio.duration || 0); seeking = false; player.follow = true; followPill.hidden = true;
+    if (player.loop) player.loopIdx = segIndexAt(audio.currentTime);
+  });
 
   const onPlayState = () => {
     playBtn.innerHTML = audio.paused ? ICON.play : ICON.pause;
-    playBtn.setAttribute("aria-label", audio.paused ? "Play" : "Pause");
+    setLabel(playBtn, audio.paused ? "Play" : "Pause");
     if (!audio.paused) tick(); else { cancelAnimationFrame(player.raf); store.set(posKey, audio.currentTime); }
   };
   const onMeta = () => { tDur.textContent = fmtTime(audio.duration); };
@@ -470,18 +539,26 @@ async function playerPage(eid) {
     });
     transcript.replaceChildren(...player.segs.map((s) => {
       const textEl = h("span", { class: "seg-text" }, s.words.map((w) => h("span", { class: "w" }, w.word)));
-      const trBtn = h("button", { class: "seg-tr-btn", "aria-label": "Translate this line", html: ICON.translate,
+      const trBtn = h("button", { class: "seg-tr-btn", "aria-label": "Translate Line", title: "Translate Line", html: ICON.translate,
         onclick: () => toggleTranslation(ep.id, s, trBtn) });
+      s.trBtn = trBtn;
+      s.favBtn = h("button", { class: "seg-tr-btn seg-fav-btn", "aria-label": "Add to Favorites", title: "Add to Favorites", html: ICON.star,
+        onclick: () => toggleFavorite(ep.id, s) });
       const el = h("div", { class: "seg", dataset: { i: s.i } },
         h("div", { class: "seg-head" },
-          h("button", { class: "seg-time", onclick: () => { audio.currentTime = s.start; player.follow = true; followPill.hidden = true; audio.play(); } }, fmtTime(s.start)),
-          trBtn),
+          h("button", { class: "seg-time", onclick: () => { audio.currentTime = s.start; if (player.loop) player.loopIdx = s.i; player.follow = true; followPill.hidden = true; audio.play(); } }, fmtTime(s.start)),
+          h("div", { class: "seg-actions" }, s.favBtn, trBtn)),
         textEl);
       s.el = el; s.textEl = textEl;
       return el;
     }));
     player.active = -1;
     update(true);
+    if (store.get(trAllKey, false)) showAllTranslations(ep.id, trAllBtn);
+    api(`/api/favorites?episode=${encodeURIComponent(ep.id)}`).then((favs) => {
+      const byStart = new Map(favs.map((f) => [f.start, f.id]));
+      for (const s of player.segs) if (byStart.has(s.start)) setFavorite(s, byStart.get(s.start));
+    }).catch(() => {});
   };
 
   transcript.addEventListener("click", (e) => {
@@ -513,6 +590,9 @@ async function playerPage(eid) {
     audio.removeEventListener("timeupdate", onTrackTime);
     document.removeEventListener("visibilitychange", onHidden);
     clearTimeout(player.pollTimer);
+    player.trRun++; // stop translating all lines
+    document.removeEventListener("keydown", onKey);
+    document.body.classList.remove("in-player");
     CSS.highlights?.delete("lookup");
   };
 
@@ -520,9 +600,9 @@ async function playerPage(eid) {
     if (!player.segs.length) return;
     const t = audio.currentTime;
     let i = segIndexAt(t);
-    const cur = player.segs[player.active];
-    if (player.loop && cur && t >= cur.end - 0.02 && !audio.paused) {
-      audio.currentTime = cur.start;
+    const looped = player.segs[player.loopIdx];
+    if (player.loop && looped && t >= looped.end - 0.02 && !audio.paused) {
+      audio.currentTime = looped.start;
       return;
     }
     if (i !== player.active || force) {
@@ -541,7 +621,7 @@ async function playerPage(eid) {
 
 async function deleteEpisode(ep, isVideo) {
   const what = isVideo ? "this video" : "this episode";
-  if (!confirm(`Delete ${what}? Its ${isVideo ? "video" : "audio"} and transcript will be removed from your computer.`)) return;
+  if (!confirm(`Delete ${what}? Its ${isVideo ? "video" : "audio"} and transcript will be removed from this computer.`)) return;
   try {
     const { podcast_id } = await api(`/api/episodes/${ep.id}`, { method: "DELETE" });
     if (audio.dataset.eid === ep.id) { audio.pause(); audio.removeAttribute("src"); audio.load(); audio.dataset.eid = ""; }
@@ -570,6 +650,78 @@ async function toggleTranslation(eid, seg, btn) {
   }
 }
 
+function showTranslation(seg, text) {
+  const box = seg.el.querySelector(".seg-tr");
+  if (box) box.textContent = text; else seg.el.append(h("div", { class: "seg-tr" }, text));
+  seg.trBtn.classList.add("on");
+}
+
+function hideAllTranslations(btn) {
+  player.showAll = false;
+  player.trRun++;
+  btn.classList.remove("toggle-on");
+  setLabel(btn, "Show All Translations");
+  for (const s of player.segs) { s.el.querySelector(".seg-tr")?.remove(); s.trBtn.classList.remove("on"); }
+}
+
+// Shows the cached translations, then has the rest translated 20 lines at a time,
+// starting from the current line so the part you are watching comes first.
+async function showAllTranslations(eid, btn) {
+  if (!player.segs.length) return;
+  player.showAll = true;
+  const run = ++player.trRun;
+  btn.classList.add("toggle-on");
+  setLabel(btn, "Hide All Translations");
+  const segs = player.segs;
+  const have = await api(`/api/episodes/${eid}/translations`).catch(() => ({}));
+  if (run !== player.trRun) return;
+  for (const [i, text] of Object.entries(have)) if (segs[i]) showTranslation(segs[i], text);
+  const size = 20, first = Math.max(0, Math.floor(Math.max(player.active, 0) / size) * size);
+  const starts = [];
+  for (let k = 0; k < segs.length; k += size) starts.push((first + k) % (Math.ceil(segs.length / size) * size));
+  const todo = starts.filter((st) => st < segs.length && segs.slice(st, st + size).some((s) => !(s.i in have)));
+  let done = 0;
+  for (const st of todo) {
+    toast(`Translating all lines… ${Math.round(done / todo.length * 100)}%`, 10000);
+    try {
+      const out = await api(`/api/episodes/${eid}/translate-range`, { json: { start: st, count: size } });
+      if (run !== player.trRun) return;
+      for (const [i, text] of Object.entries(out)) if (segs[i]) showTranslation(segs[i], text);
+    } catch (e) {
+      if (run === player.trRun) toast(e.message, 4000);
+      return;
+    }
+    done++;
+  }
+  if (todo.length) toast("All lines translated", 1600);
+}
+
+// Star a line: the server keeps its text, context and its own audio clip (see app/favorites.py).
+function setFavorite(seg, id) {
+  seg.favId = id;
+  seg.favBtn.innerHTML = id ? ICON.starFill : ICON.star;
+  seg.favBtn.classList.toggle("on", Boolean(id));
+  setLabel(seg.favBtn, id ? "Remove from Favorites" : "Add to Favorites");
+}
+
+async function toggleFavorite(eid, seg) {
+  seg.favBtn.disabled = true;
+  try {
+    if (seg.favId) {
+      await api(`/api/favorites/${seg.favId}`, { method: "DELETE" });
+      setFavorite(seg, null);
+      toast("Removed from favorites", 1400);
+    } else {
+      setFavorite(seg, (await api("/api/favorites", { json: { episode_id: eid, index: seg.i } })).id);
+      toast("Added to favorites", 1400);
+    }
+  } catch (e) {
+    toast(e.message, 4000);
+  } finally {
+    seg.favBtn.disabled = false;
+  }
+}
+
 function scrollToActive(instant) {
   const s = player.segs[player.active];
   if (!s || !player.follow) return;
@@ -585,6 +737,7 @@ function stepSentence(dir) {
   if (dir < 0 && cur && audio.currentTime - cur.start > 1.2) i += 0; // restart current sentence
   else i = Math.min(Math.max(i + dir, 0), player.segs.length - 1);
   audio.currentTime = player.segs[i].start;
+  if (player.loop) player.loopIdx = i;
   player.follow = true;
   $(".follow-pill") && ($(".follow-pill").hidden = true);
 }
@@ -598,10 +751,10 @@ async function showTranscribePrompt(ep, box, onDone) {
       body.replaceChildren(
         h("p", {}, e.status === "error" ? `Transcription failed: ${e.error || ""}`
           : ep.media === "video" ? "This video is not downloaded yet. Transcribe it to watch it here with its transcript."
-          : "This episode is not transcribed yet. You can already listen to it."),
-        h("button", { class: "btn", onclick: async () => { await api(`/api/episodes/${ep.id}/transcribe`, { method: "POST" }); poll(); } }, ep.media === "video" ? "Transcribe video" : "Transcribe episode"));
+          : "This episode is not transcribed yet. It can already be played."),
+        h("button", { class: "btn", onclick: async () => { await api(`/api/episodes/${ep.id}/transcribe`, { method: "POST" }); poll(); } }, ep.media === "video" ? "Transcribe Video" : "Transcribe Episode"));
     } else {
-      const label = { queued: "Waiting for the GPU…", downloading: "Downloading…", transcribing: "Transcribing…" }[e.status] || "";
+      const label = { queued: "Waiting for the graphics card…", downloading: "Downloading…", transcribing: "Transcribing…" }[e.status] || "";
       body.replaceChildren(h("div", { class: "progress-ring" }, `${pct}%`), h("p", {}, label));
     }
   };
@@ -734,13 +887,18 @@ async function renderLookup() {
 async function markKnownWords(bodyEl, query) {
   const entries = [...bodyEl.querySelectorAll(".entry[data-expression]")];
   const words = [...new Set(entries.map((e) => e.dataset.expression))];
-  const known = await api("/api/anki/known", { json: { words } }).catch(() => ({}));
+  const { known = {}, queued = [] } = await api("/api/anki/known", { json: { words } }).catch(() => ({}));
   if (sheet.stack[sheet.stack.length - 1] !== query) return; // another lookup is shown now
   for (const e of entries) {
-    const decks = known[e.dataset.expression];
-    if (!decks) continue;
     const btn = e.querySelector(".anki-btn");
-    if (!btn || btn.dataset.state) continue;
+    // A card made while Anki was closed waits in the queue: show it, so it does not look lost.
+    if (btn && !btn.dataset.state && queued.includes(e.dataset.expression)) {
+      btn.dataset.state = "pending"; btn.textContent = "⏳ Queued"; btn.disabled = true;
+      btn.title = "Waiting for Anki. The card is added when Anki opens.";
+      continue;
+    }
+    const decks = known[e.dataset.expression];
+    if (!decks || !btn || btn.dataset.state) continue;
     btn.classList.add("anki-btn-known");
     btn.dataset.known = "1";
     btn.title = `In Anki: ${decks.join(", ")}`;
@@ -793,11 +951,11 @@ function renderEntry(entry, matchLength) {
     // Already in Anki: the first tap only says so, a second tap adds another card.
     if (ankiBtn.dataset.known && !ankiBtn.dataset.confirm) {
       ankiBtn.dataset.confirm = "1";
-      toast(`Already in Anki (${ankiBtn.title.replace(/^In Anki: /, "")}). Tap again to add another card.`, 3000);
+      toast(`Already in Anki (${ankiBtn.title.replace(/^In Anki: /, "")}). Select “Add to Anki” again to add another card.`, 3000);
       return;
     }
     addCard(entry, ankiBtn, matchLength);
-  } }, "+ Anki");
+  } }, "Add to Anki");
   // One box per dictionary, holding all its definitions for this word.
   const groups = [];
   for (const d of entry.definitions) {
@@ -829,17 +987,21 @@ async function addCard(entry, btn, matchLength) {
   glossary.append(h("div", { class: "definition" }, ol));
   btn.disabled = true; btn.textContent = "…";
   try {
+    // A favorite line brings its own clip and titles: its episode may be gone.
+    const from = seg.fav
+      ? { favorite_id: seg.fav.id, episode_id: seg.fav.episode_id, podcast: seg.fav.podcast_title, episode: seg.fav.episode_title }
+      : { episode_id: player.ep.id, podcast: player.ep.podcast.title, episode: player.ep.title };
     const r = await api("/api/anki", {
       json: {
-        episode_id: player.ep.id, start: seg.start, end: seg.end,
+        favorite_id: from.favorite_id, episode_id: from.episode_id, start: seg.start, end: seg.end,
         expression: entry.expression, reading: entry.reading,
         sentence_html: sentence, glossary_html: glossary.innerHTML,
-        source: `${player.ep.podcast.title} — ${player.ep.title} @ ${fmtTime(seg.start)}`,
+        source: `${from.podcast} — ${from.episode} @ ${fmtTime(seg.start)}`,
       },
     });
     btn.dataset.state = r.status;
     btn.textContent = { added: "✓ Added", pending: "⏳ Queued", error: "Error" }[r.status] || r.status;
-    if (r.status === "pending") toast("Anki is closed: the card will be added when it opens", 3500);
+    if (r.status === "pending") toast("Anki is closed. The card will be added when Anki opens.", 3500);
     if (r.status === "error") { toast(String(r.detail).includes("duplicate") ? "This card already exists" : `Anki: ${r.detail}`, 4000); btn.disabled = false; }
   } catch (e) {
     btn.dataset.state = "error"; btn.textContent = "Error"; btn.disabled = false;
@@ -900,9 +1062,11 @@ $("#sheet-backdrop").addEventListener("click", () => closeSheet());
 
 // ---------------------------------------------------------------- settings
 // ---------------------------------------------------------------- Anki settings (like Hoshi Reader)
-const FORMAT_NAMES = { podcast: "Podcasts", youtube: "YouTube videos" };
+const FORMAT_NAMES = { podcast: "Podcasts", youtube: "YouTube Videos" };
 let ankiCatalog = null; // decks and note types fetched from Anki, kept for this session
 
+// Top-level pages (the ones in the navigation bar) have a large title and no Back button.
+const pageHeader = (title, ...actions) => h("header", { class: "topbar" }, h("h1", {}, title), ...actions);
 const settingsHeader = (title, back) => h("header", { class: "topbar" },
   iconBtn("back", "Back", () => (location.hash = back)),
   h("div", { class: "title-sm" }, h("div", { class: "t1" }, title)),
@@ -924,26 +1088,31 @@ async function ankiPage() {
     h("div", { class: "r-main" }, h("div", { class: "r-title" }, label), sub ? h("div", { class: "r-sub" }, sub) : null), control);
 
   const url = h("input", { class: "field setting-field", type: "url", value: prefs.anki_url, autocomplete: "off", "aria-label": "AnkiConnect address" });
-  const key = h("input", { class: "field setting-field", type: "password", autocomplete: "off", "aria-label": "API key", placeholder: prefs.anki_key ? "Saved" : "None" });
+  const key = h("input", { class: "field setting-field", type: "password", autocomplete: "off", "aria-label": "API key", placeholder: prefs.anki_key ? "Saved (paste to replace)" : "Optional" });
   const fetchBtn = h("button", { class: "row link-row", onclick: async () => {
     const r = await api("/api/anki/check", { json: { url: url.value.trim(), ...(key.value ? { key: key.value } : {}) } });
     if (!r.ok) return toast(`Could not connect to Anki: ${r.error}`, 4000);
     prefs = await saveSettings({ anki_url: url.value.trim(), ...(key.value ? { anki_key: key.value } : {}) });
-    key.value = ""; key.placeholder = prefs.anki_key ? "Saved" : "None";
+    key.value = ""; key.placeholder = prefs.anki_key ? "Saved (paste to replace)" : "Optional";
     const c = await fetchCatalog();
     toast(`Connected: ${c.decks.length} decks, ${c.models.length} note types`, 2500);
-  } }, "Fetch decks and models from Anki");
+  } }, "Load Decks and Note Types");
 
-  const tags = h("input", { class: "field setting-field", value: prefs.anki_tags, placeholder: "Separated by spaces", autocomplete: "off", "aria-label": "Tags" });
+  const tags = h("input", { class: "field setting-field", value: prefs.anki_tags, placeholder: "japanese podcast", autocomplete: "off", "aria-label": "Tags" });
   tags.addEventListener("change", async () => { prefs = await saveSettings({ anki_tags: tags.value.trim() || " " }); toast("Tags saved", 1400); });
   const dup = h("input", { type: "checkbox", "aria-label": "Allow duplicates", checked: prefs.anki_allow_duplicates });
   dup.addEventListener("change", async () => { prefs = await saveSettings({ anki_allow_duplicates: dup.checked }); });
+  const toggle = (key, label) => {
+    const el = h("input", { type: "checkbox", "aria-label": label, checked: prefs[key] });
+    el.addEventListener("change", async () => { prefs = await saveSettings({ [key]: el.checked }); });
+    return h("label", { class: "switch" }, el);
+  };
 
   view.append(settingsHeader("Anki", "#/settings"), h("div", { class: "page" },
     h("div", { class: "section-title" }, "Connection"),
     h("div", { class: "list" },
       row("AnkiConnect address", url),
-      row("API key", key, "Only if you set one in AnkiConnect"),
+      row("API key", key),
       fetchBtn),
     h("p", { class: "hint" }, "Anki must be open on the computer, with the AnkiConnect add-on."),
     h("div", { class: "section-title" }, "Formats"),
@@ -951,10 +1120,11 @@ async function ankiPage() {
       const f = prefs.anki_formats[id];
       return navRow(name, `${f.deck} · ${f.model}`, `#/anki-format/${id}`);
     })),
-    h("p", { class: "hint" }, "Cards from podcasts and from YouTube videos can go to different decks, with different note types."),
-    h("div", { class: "section-title" }, "Settings"),
+    h("div", { class: "section-title" }, "Options"),
     h("div", { class: "list" },
       row("Allow duplicates", h("label", { class: "switch" }, dup)),
+      row("Sync with AnkiWeb", toggle("anki_auto_sync", "Sync with AnkiWeb"),
+        "Sends new cards to the phone through AnkiWeb"),
       row("Tags", tags))));
 }
 
@@ -985,7 +1155,7 @@ async function ankiFormatPage(id) {
   const fieldsBox = h("div", { class: "list" });
   const renderFields = () => fieldsBox.replaceChildren(...Object.entries(fmt.fields).map(([field, template]) => {
     const isMarker = template === "" || (/^\{[a-z-]+\}$/.test(template) && template.slice(1, -1) in markers);
-    const custom = h("input", { class: "field", value: isMarker ? "" : template, placeholder: "Text", autocomplete: "off", hidden: isMarker, "aria-label": `${field} text` });
+    const custom = h("input", { class: "field", value: isMarker ? "" : template, placeholder: "Enter text", autocomplete: "off", hidden: isMarker, "aria-label": `${field} text` });
     const pick = h("select", { class: "field-pick", "aria-label": field },
       h("option", { value: "", selected: template === "" }, "Empty"),
       ...Object.entries(markers).map(([m, d]) => h("option", { value: `{${m}}`, selected: template === `{${m}}` }, `{${m}}`)),
@@ -1008,20 +1178,20 @@ async function ankiFormatPage(id) {
     const { fields } = await api(`/api/anki/fields?model=${encodeURIComponent(v)}`);
     fmt.model = v; fmt.fields = fields;
     await save(); renderFields();
-    toast("Fields filled in automatically: check them below", 2500);
+    toast("Fields filled in automatically. Check them below.", 2500);
   });
   const newDeck = h("button", { class: "row link-row", onclick: async () => {
-    const v = prompt("Name of the new deck (it will be created with your first card)");
+    const v = prompt("Name of the new deck. It is created with the first card.");
     if (!v?.trim()) return;
     fmt.deck = v.trim(); deck.prepend(h("option", { value: fmt.deck }, fmt.deck)); deck.value = fmt.deck;
     await save();
-  } }, "New deck…");
+  } }, "New Deck…");
   renderFields();
 
   view.append(settingsHeader(name, "#/anki"), h("div", { class: "page" },
-    h("div", { class: "section-title" }, "Config"),
+    h("div", { class: "section-title" }, "Deck and Note Type"),
     h("div", { class: "list" }, row("Deck", deck), row("Note type", model), newDeck),
-    catalog ? null : h("p", { class: "hint" }, "Anki is not reachable: open it on the computer to choose other decks and note types."),
+    catalog ? null : h("p", { class: "hint" }, "Anki is not reachable. Open Anki on the computer to choose other decks and note types."),
     h("div", { class: "section-title" }, "Fields"),
     fieldsBox));
 }
@@ -1029,10 +1199,10 @@ async function ankiFormatPage(id) {
 // Transcription engine: Whisper on this computer (free) or MAI-Transcribe-2 online (OpenRouter).
 function transcriptionSettings(prefs) {
   const engine = h("select", { class: "field setting-field", "aria-label": "Engine" },
-    h("option", { value: "whisper", selected: prefs.transcription_engine === "whisper" }, "Whisper (this computer)"),
-    h("option", { value: "mai", selected: prefs.transcription_engine === "mai" }, "MAI-Transcribe-2 (online)"));
+    h("option", { value: "whisper", selected: prefs.transcription_engine === "whisper" }, "Whisper"),
+    h("option", { value: "mai", selected: prefs.transcription_engine === "mai" }, "MAI-Transcribe-2"));
   const key = h("input", { class: "field setting-field", type: "password", autocomplete: "off", "aria-label": "OpenRouter API key",
-    placeholder: prefs.openrouter_key ? "Saved" : "Needed for MAI" });
+    placeholder: prefs.openrouter_key ? "Saved (paste to replace)" : "Paste the key" });
   const keyRow = h("div", { class: "row", hidden: engine.value !== "mai" },
     h("div", { class: "r-main" }, h("div", { class: "r-title" }, "OpenRouter API key"), h("div", { class: "r-sub" }, "openrouter.ai → Settings → Keys")), key);
   engine.addEventListener("change", async () => {
@@ -1043,14 +1213,12 @@ function transcriptionSettings(prefs) {
   key.addEventListener("change", async () => {
     if (!key.value.trim()) return;
     await api("/api/settings", { method: "PUT", json: { openrouter_key: key.value.trim() } });
-    key.value = ""; key.placeholder = "Saved"; toast("Key saved on the computer", 1600);
+    key.value = ""; key.placeholder = "Saved (paste to replace)"; toast("Key saved on the computer", 1600);
   });
   return h("div", {},
     h("div", { class: "list" },
       h("div", { class: "row" }, h("div", { class: "r-main" }, h("div", { class: "r-title" }, "Engine")), engine),
-      keyRow),
-    h("p", { class: "hint" }, "Whisper runs on your graphics card for free. MAI-Transcribe-2 is more accurate on hard speech and takes a few seconds, " +
-      "but the audio is sent to Microsoft through OpenRouter and costs about $0.10 per hour of audio."));
+      keyRow));
 }
 
 // ---------------------------------------------------------------- YouTube browser
@@ -1066,19 +1234,21 @@ function ytRow(item) {
       try {
         await api("/api/podcasts", { json: { link: item.url } });
         item.added = true; add.dataset.state = "added"; add.textContent = "✓ Added";
-        toast(item.kind === "playlist" ? "Playlist added to your library" : "Video added to your YouTube list", 1800);
+        toast(item.kind === "video" ? "Video added to the YouTube list" : `${item.kind === "podcast" ? "Podcast" : "Playlist"} added to the library`, 1800);
       } catch (err) { toast(err.message, 4000); add.textContent = "+ Add"; }
       add.disabled = false;
     } }, item.added ? "✓ Added" : "+ Add");
   const openChannel = (e) => { e.stopPropagation(); if (item.channel_id) location.hash = `#/yt-channel/${item.channel_id}`; };
   const meta = item.kind === "video" ? [item.duration ? fmtTime(item.duration) : "", item.views ? `${compact.format(item.views)} views` : ""]
+    : item.kind === "podcast" ? [item.episodes ? `${item.episodes} ${item.episodes === 1 ? "episode" : "episodes"}` : "", item.genre]
     : item.kind === "playlist" ? ["Playlist"] : ["Channel"];
   return h("div", { class: `yt-row yt-${item.kind}`, onclick: item.kind === "channel" ? openChannel : null },
-    item.thumb ? h("img", { class: item.kind === "channel" ? "yt-avatar" : "yt-thumb", src: item.thumb, alt: "", loading: "lazy" })
-      : h("div", { class: item.kind === "channel" ? "yt-avatar" : "yt-thumb" }),
+    item.thumb ? h("img", { class: { channel: "yt-avatar", podcast: "pod-thumb" }[item.kind] || "yt-thumb", src: item.thumb, alt: "", loading: "lazy" })
+      : h("div", { class: { channel: "yt-avatar", podcast: "pod-thumb" }[item.kind] || "yt-thumb" }),
     h("div", { class: "yt-info" },
       h("div", { class: "yt-title" }, item.title),
-      item.kind !== "channel" && item.channel ? h("button", { class: "yt-channel", onclick: openChannel }, item.channel) : null,
+      item.kind === "podcast" ? h("div", { class: "yt-author" }, item.channel)
+        : item.kind !== "channel" && item.channel ? h("button", { class: "yt-channel", onclick: openChannel }, item.channel) : null,
       h("div", { class: "yt-meta" }, meta.filter(Boolean).join(" · "))),
     add);
 }
@@ -1095,7 +1265,7 @@ async function ytFill(box, loader) {
   box.replaceChildren(h("p", { class: "empty" }, "Loading…"));
   try {
     const items = await loader();
-    box.replaceChildren(...(items.length ? items.map(ytRow) : [h("p", { class: "empty" }, "Nothing found.")]));
+    box.replaceChildren(...(items.length ? items.map(ytRow) : [h("p", { class: "empty" }, "No results")]));
   } catch (e) {
     box.replaceChildren(h("p", { class: "empty" }, e.message));
   }
@@ -1111,12 +1281,15 @@ async function ytSearchPage() {
     if (!q) return;
     store.set("ytQuery", q);
     input.blur();
-    ytFill(results, async () => (await api(`/api/yt/search?q=${encodeURIComponent(q)}&kind=${kind}`)).items);
+    ytFill(results, async () => (await api(kind === "podcasts" ? `/api/podcast-search?q=${encodeURIComponent(q)}`
+      : `/api/yt/search?q=${encodeURIComponent(q)}&kind=${kind}`)).items);
   };
   const form = h("form", { class: "yt-search", onsubmit: (e) => { e.preventDefault(); run(); } }, input);
-  const tabs = ytTabs([["videos", "Videos"], ["playlists", "Playlists"], ["channels", "Channels"]], kind,
-    (id) => { kind = id; store.set("ytKind", id); run(); });
-  view.append(settingsHeader("YouTube", "#/"), h("div", { class: "page" }, form, h("div", { class: "lib-bar" }, tabs), results));
+  const placeholder = () => (kind === "podcasts" ? "Search podcasts" : "Search YouTube");
+  const tabs = ytTabs([["podcasts", "Podcasts"], ["videos", "Videos"], ["playlists", "Playlists"], ["channels", "Channels"]], kind,
+    (id) => { kind = id; store.set("ytKind", id); input.placeholder = placeholder(); run(); });
+  input.placeholder = placeholder();
+  view.append(pageHeader("Search"), h("div", { class: "page" }, form, h("div", { class: "lib-bar" }, tabs), results));
   if (input.value) run(); else input.focus();
 }
 
@@ -1153,18 +1326,145 @@ function translationSettings(prefs) {
   });
   const row = (label, control, sub) => h("div", { class: "row" }, h("div", { class: "r-main" }, h("div", { class: "r-title" }, label), sub ? h("div", { class: "r-sub" }, sub) : null), control);
   return h("div", {},
-    h("div", { class: "list" }, row("Translate into", lang), row("Model", model, "Any OpenRouter model")),
-    h("p", { class: "hint" }, "Tap the translate icon on a line of a transcript. Uses your OpenRouter key; a line costs a tiny fraction of a cent."));
+    h("div", { class: "list" }, row("Translate into", lang), row("Model", model, "Any OpenRouter model")));
 }
 
 // ---------------------------------------------------------------- immersion stats
 const fmtSpan = (sec) => {
   const m = Math.round(sec / 60);
-  return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min`;
 };
 
+// ---------------------------------------------------------------- favorite lines
+// Each line plays its own clip (saved by the server), so it works after the episode is deleted.
+async function favoritesPage() {
+  const favs = await api("/api/favorites");
+  if (audio !== audioEl) { audio.pause(); audio = audioEl; }
+  audio.pause();
+  const list = h("div", { class: "fav-list" });
+  const empty = () => h("p", { class: "empty" }, "No favorite lines yet. Star a line in the player to add it.");
+  view.append(pageHeader("Favorites"), h("div", { class: "page" }, favs.length ? list : empty()));
+
+  let current = null; // the card whose clip is loaded
+  const refresh = () => {
+    for (const c of list.children) {
+      const mine = c === current?.el;
+      c.playBtn.innerHTML = mine && !audio.paused ? ICON.pause : ICON.play;
+      c.loopBtn.classList.toggle("toggle-on", mine && audio.loop && !audio.paused);
+    }
+  };
+  const play = (card, loop) => {
+    const key = `fav:${card.fav.id}`;
+    if (audio.dataset.eid !== key) { audio.src = `/api/favorites/${card.fav.id}/audio`; audio.dataset.eid = key; }
+    if (current !== card) clearSpoken();
+    current = card;
+    audio.loop = loop;
+    audio.playbackRate = store.get("speed", 1);
+    audio.currentTime = 0;
+    audio.play();
+  };
+  // Light up the words of the line being played, like the player does.
+  let raf = 0;
+  const follow = () => {
+    const card = current;
+    if (card?.fav.words) {
+      const t = audio.currentTime, spans = card.el.querySelector(".fav-text").children;
+      card.fav.words.forEach(([start], k) => spans[k]?.classList.toggle("spoken", start <= t));
+    }
+    if (!audio.paused) raf = requestAnimationFrame(follow);
+  };
+  const clearSpoken = () => list.querySelectorAll(".fav-text .spoken").forEach((w) => w.classList.remove("spoken"));
+  const onPlay = () => { refresh(); cancelAnimationFrame(raf); follow(); };
+  const onEnded = () => { refresh(); clearSpoken(); };
+  audio.addEventListener("play", onPlay);
+  audio.addEventListener("pause", refresh);
+  audio.addEventListener("ended", onEnded);
+  cleanup = () => {
+    audio.pause();
+    audio.loop = false;
+    audio.dataset.eid = ""; // the player loads its episode again
+    cancelAnimationFrame(raf);
+    audio.removeEventListener("play", onPlay);
+    audio.removeEventListener("pause", refresh);
+    audio.removeEventListener("ended", onEnded);
+    CSS.highlights?.delete("lookup");
+  };
+
+  const toggleBox = async (card, btn, cls, load) => {
+    const shown = card.el.querySelector(`.${cls}`);
+    if (shown) { shown.remove(); btn.classList.remove("toggle-on"); return; }
+    btn.classList.add("toggle-on");
+    const box = h("div", { class: cls }, h("span", { class: "fav-wait" }, "…"));
+    card.el.append(box);
+    try {
+      box.replaceChildren(await load());
+    } catch (e) {
+      box.remove(); btn.classList.remove("toggle-on");
+      toast(e.message, 4000);
+    }
+  };
+
+  for (const fav of favs) {
+    // One span per word when the timings are known, so the words light up as they are spoken.
+    const textEl = h("span", { class: "fav-text" }, fav.words?.length ? fav.words.map(([, w]) => h("span", { class: "w" }, w)) : fav.text);
+    const seg = { text: fav.text, start: fav.start, end: fav.end, textEl, fav };
+    textEl.addEventListener("click", (e) => {
+      const offset = caretOffset(textEl, e.clientX, e.clientY);
+      if (offset !== null && offset < fav.text.length) openLookup({ text: fav.text.slice(offset), seg, offset });
+    });
+    const el = h("div", { class: "fav" });
+    const card = { el, fav };
+    el.playBtn = iconBtn("play", "Play", () => (current === card && !audio.paused && !audio.loop ? audio.pause() : play(card, false)));
+    el.loopBtn = iconBtn("loop", "Play in Loop", () => (current === card && !audio.paused && audio.loop ? audio.pause() : play(card, true)));
+    const trBtn = pillBtn("translate", "Translate", () => toggleBox(card, trBtn, "fav-tr", async () => {
+      fav.translation ||= (await api(`/api/favorites/${fav.id}/translate`, { method: "POST" })).text;
+      return fav.translation;
+    }));
+    const bdBtn = pillBtn("breakdown", "Break Down", () => toggleBox(card, bdBtn, "fav-bd", async () => {
+      fav.breakdown ||= await api(`/api/favorites/${fav.id}/breakdown`, { method: "POST" });
+      return renderBreakdown(fav.breakdown);
+    }));
+    // The source line opens the episode at this line, while the episode is still on the computer.
+    const source = `${fav.podcast_title} — ${fav.episode_title} · ${fmtTime(fav.start)}`;
+    const meta = fav.episode_available
+      ? h("button", { class: "fav-meta fav-open", title: "Open in Episode", onclick: () => {
+          store.set(`pos:${fav.episode_id}`, Math.max(0, fav.start - 0.3));
+          location.hash = `#/episode/${fav.episode_id}`;
+        } }, h("span", { class: "fav-open-icon", html: ICON.open }), source)
+      : h("div", { class: "fav-meta" }, source);
+    const removeBtn = iconBtn("starFill", "Remove from Favorites", async () => {
+      if (!confirm("Remove this line from favorites?")) return;
+      try {
+        await api(`/api/favorites/${fav.id}`, { method: "DELETE" });
+        if (current === card) { audio.pause(); current = null; }
+        el.remove();
+        if (!list.children.length) list.replaceWith(empty());
+      } catch (e) { toast(e.message, 4000); }
+    }, "fav-remove");
+    el.append(
+      textEl,
+      h("div", { class: "fav-source" }, meta, removeBtn),
+      h("div", { class: "fav-actions" }, el.playBtn, el.loopBtn, trBtn, bdBtn));
+    list.append(el);
+  }
+}
+
+function renderBreakdown(bd) {
+  const notes = (title, items) => items.length ? h("div", { class: "bd-section" },
+    h("div", { class: "bd-label" }, title),
+    items.map((g) => h("div", { class: "bd-point" }, h("span", { class: "bd-point-name" }, g.point), " ", g.explanation))) : null;
+  return h("div", {},
+    h("div", { class: "bd-chunks" }, bd.chunks.map((c) => h("div", { class: "bd-chunk" },
+      h("div", { class: "bd-jp" }, c.jp, c.reading && c.reading !== c.jp ? h("span", { class: "bd-reading" }, c.reading) : null),
+      h("div", { class: "bd-meaning" }, c.meaning, c.note ? h("div", { class: "bd-note" }, c.note) : null)))),
+    notes("Grammar", bd.grammar),
+    notes("Spoken Japanese", bd.spoken),
+    bd.literal ? h("div", { class: "bd-section" }, h("div", { class: "bd-label" }, "Literal"), bd.literal) : null,
+    bd.natural ? h("div", { class: "bd-section" }, h("div", { class: "bd-label" }, "Natural"), bd.natural) : null);
+}
+
 async function statsPage() {
-  document.title = "Stats";
+  document.title = "Statistics";
   const st = await api("/api/stats");
   const TABS = { day: ["Day", "Today", "yesterday"], week: ["Week", "This week", "last week"],
                  month: ["Month", "This month", "last month"], year: ["Year", "This year", "last year"] };
@@ -1217,11 +1517,11 @@ async function statsPage() {
       h("div", { class: "st-card st-hero" },
         h("div", { class: "st-label" }, current),
         h("div", { class: "st-big" }, fmtSpan(now.seconds)),
-        h("div", { class: "st-sub" }, [delta === null ? "" : `${delta >= 0 ? "▲" : "▼"} ${Math.abs(delta)}% vs ${previous}`, split(now)].filter(Boolean).join(" · ") || "No immersion yet"),
+        h("div", { class: "st-sub" }, [delta === null ? "" : `${delta >= 0 ? "▲" : "▼"} ${Math.abs(delta)}% from ${previous}`, split(now)].filter(Boolean).join(" · ") || "No listening time yet"),
         h("div", { class: "st-row3" }, ...[["Lookups", now.lookups], ["Words", now.words], ["Anki cards", now.cards]].map(([l, v]) =>
           h("div", {}, h("div", { class: "st-num" }, String(v)), h("div", { class: "st-label" }, l))))),
       h("div", { class: "st-card" },
-        h("div", { class: "st-card-head" }, h("div", { class: "st-card-title" }, "Evolution"), h("div", { class: "st-axis" }, `max ${fmtSpan(max)}`)),
+        h("div", { class: "st-card-head" }, h("div", { class: "st-card-title" }, "Evolution"), h("div", { class: "st-axis" }, `Maximum: ${fmtSpan(max)}`)),
         bars, xlabels, tip),
       top.length ? h("div", { class: "st-card" }, h("div", { class: "st-card-title" }, `Most played · ${current.toLowerCase()}`),
         ...top.map((t) => h("button", { class: "st-top", onclick: () => (location.hash = `#/episode/${t.id}`) },
@@ -1232,7 +1532,7 @@ async function statsPage() {
   // Activity heatmap (like Mikan): 26 weeks, one column per week, Monday at the top.
   // One hue, darker = more time; levels are quarters of the best day.
   const hmMax = Math.max(1, ...st.heatmap.map((d) => d.seconds));
-  const hmTip = h("div", { class: "st-tip" }, "Tap a day");
+  const hmTip = h("div", { class: "st-tip" }, "Select a day to see its time.");
   const level = (s) => (s < 60 ? 0 : Math.min(4, Math.ceil((s / hmMax) * 4)));
   const grid = h("div", { class: "st-heat", role: "img", "aria-label": "Activity heatmap, last 26 weeks" },
     ...st.heatmap.map((d) => h("button", { class: `st-cell l${level(d.seconds)}`, "aria-label": `${d.day}: ${fmtSpan(d.seconds)}`,
@@ -1246,15 +1546,15 @@ async function statsPage() {
     onclick: (e) => { tab = id; store.set("statsTab", id); e.currentTarget.parentElement.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === e.currentTarget)); render(); } }, label)));
   render();
 
-  view.append(settingsHeader("Stats", "#/"), h("div", { class: "page st-page" },
+  view.append(pageHeader("Statistics"), h("div", { class: "page st-page" },
     tabs, body,
     h("div", { class: "st-tiles" },
-      tile("Streak", `${st.streak} ${st.streak === 1 ? "day" : "days"}`, "In a row, 1 min or more"),
+      tile("Streak", `${st.streak} ${st.streak === 1 ? "day" : "days"}`, "Days in a row with at least 1 minute"),
       tile("All time", fmtSpan(st.total), `Since ${new Date(st.since + "T12:00").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`),
       tile("Daily average", fmtSpan(st.avg_day)),
       tile("Monthly average", fmtSpan(st.avg_month))),
     h("div", { class: "st-card" }, h("div", { class: "st-card-head" }, h("div", { class: "st-card-title" }, "Activity"), legend), grid, hmTip),
-    st.mikan ? h("p", { class: "hint" }, "Includes the time watched on YouTube in your browser, imported from the Mikan extension.") : null));
+    st.mikan ? h("p", { class: "hint" }, "Includes YouTube time from Mikan.") : null));
 }
 
 async function settingsPage() {
@@ -1270,18 +1570,18 @@ async function settingsPage() {
   const render = () => {
     box.replaceChildren(...order.map((d, i) => {
       let confirmDel = false;
-      const del = iconBtn("trash", "Delete", async () => {
-        if (!confirmDel) { confirmDel = true; del.classList.add("toggle-on"); toast("Tap again to delete permanently", 2500); return; }
+      const del = iconBtn("trash", "Delete Dictionary", async () => {
+        if (!confirmDel) { confirmDel = true; del.classList.add("toggle-on"); toast("Select again to delete the dictionary permanently", 2500); return; }
         order = (await api(`/api/dictionaries/${d.id}`, { method: "DELETE" })).map((x) => ({ ...x }));
         await loadDictionaries(); render();
       });
-      const sw = h("input", { type: "checkbox", "aria-label": "Enabled" });
+      const sw = h("input", { type: "checkbox", "aria-label": `Use ${d.title}` });
       sw.checked = !!d.enabled;
       sw.onchange = async () => { d.enabled = sw.checked ? 1 : 0; render(); await save(); };
       return h("div", { class: `row ${d.enabled ? "" : "disabled"}` },
         h("div", { class: "r-main" }, h("div", { class: "r-title" }, d.title), h("div", { class: "r-sub" }, `${d.entries.toLocaleString()} entries`)),
-        iconBtn("up", "Move up", async () => { if (!i) return; [order[i - 1], order[i]] = [order[i], order[i - 1]]; render(); await save(); }),
-        iconBtn("down", "Move down", async () => { if (i === order.length - 1) return; [order[i + 1], order[i]] = [order[i], order[i + 1]]; render(); await save(); }),
+        iconBtn("up", "Move Up", async () => { if (!i) return; [order[i - 1], order[i]] = [order[i], order[i - 1]]; render(); await save(); }),
+        iconBtn("down", "Move Down", async () => { if (i === order.length - 1) return; [order[i + 1], order[i]] = [order[i], order[i + 1]]; render(); await save(); }),
         h("label", { class: "switch" }, sw),
         del);
     }));
@@ -1289,7 +1589,7 @@ async function settingsPage() {
   render();
 
   const file = h("input", { type: "file", accept: ".zip,application/zip", hidden: true });
-  const importBtn = h("button", { class: "btn secondary", onclick: () => file.click() }, "Import a dictionary (.zip)");
+  const importBtn = h("button", { class: "btn secondary", onclick: () => file.click() }, "Import Dictionary…");
   const importMsg = h("p", { class: "hint" });
   file.onchange = async () => {
     const f = file.files[0];
@@ -1319,18 +1619,18 @@ async function settingsPage() {
     h("div", { class: "page" },
       h("div", { class: "section-title" }, "Dictionaries"),
       box,
-      h("p", { class: "hint" }, "Definitions are shown in this order. Supported format: Yomitan vocabulary dictionaries (.zip)."),
+      h("p", { class: "hint" }, "Shown in this order. Yomitan format (.zip)."),
       importBtn, file, importMsg,
       h("div", { class: "section-title" }, "Transcription"),
       transcriptionSettings(prefs),
       h("div", { class: "section-title" }, "Translation"),
       translationSettings(prefs),
       h("div", { class: "section-title" }, "Anki"),
-      h("div", { class: "list" }, navRow("Anki", "Connection, decks, note types and fields", "#/anki")),
+      h("div", { class: "list" }, navRow("Anki", "Connection, decks, note types, and fields", "#/anki")),
       h("div", { class: "section-title" }, "Status"),
       h("div", { class: "list" },
-        h("div", { class: "row" }, h("div", { class: "r-main" }, h("div", { class: "r-title" }, "Transcription (GPU)"), h("div", { class: "r-sub" }, st.worker ? "In use" : "Idle"))),
-        h("div", { class: "row" }, h("div", { class: "r-main" }, h("div", { class: "r-title" }, "Queued Anki cards"), h("div", { class: "r-sub" }, st.anki_pending ? `${st.anki_pending} card(s), sent as soon as Anki is open on the computer` : "None"))))));
+        h("div", { class: "row" }, h("div", { class: "r-main" }, h("div", { class: "r-title" }, "Transcription"), h("div", { class: "r-sub" }, st.worker ? "In use" : "Idle"))),
+        h("div", { class: "row" }, h("div", { class: "r-main" }, h("div", { class: "r-title" }, "Queued Anki cards"), h("div", { class: "r-sub" }, st.anki_pending ? `${st.anki_pending} ${st.anki_pending === 1 ? "card" : "cards"}, sent as soon as Anki is open on the computer` : "None"))))));
 }
 
 // ---------------------------------------------------------------- boot
@@ -1339,3 +1639,7 @@ style.textContent = "::highlight(lookup) { background-color: var(--match); }";
 document.head.append(style);
 loadDictionaries().catch(() => {});
 route();
+// Cards made while Anki was closed are kept on the computer: say so, so they do not look lost.
+api("/api/status").then((st) => {
+  if (st.anki_pending) toast(`${st.anki_pending} Anki ${st.anki_pending === 1 ? "card is" : "cards are"} waiting. They are added when Anki opens on the computer.`, 5000);
+}).catch(() => {});
