@@ -678,3 +678,10 @@ h2.section-title { margin: 28px 4px 8px; }
 
 /* Computer: the video column keeps its padding. */
 @media (min-width: 1000px) { .player.has-video > .video-box { padding: 0 0 0 24px; } }
+/* Inside grey blocks, fields and buttons use the page color so they stay visible. */
+.list .field, .list select.field, .fav .pill-btn, .fav .icon-btn:hover { background-color: var(--bg); }
+.list .field { border: 0; }
+.anki-btn { border: 0; border-radius: 17px; background: var(--surface); padding: 8px 14px; }
+.anki-btn[data-state] { background: none; }
+.anki-btn-known { border-radius: 10px; }
+.dict-block { border-radius: 12px; }

@@ -214,7 +214,7 @@ async function libraryPage() {
   const isVideo = (p) => (p.feed_url || "").startsWith("youtube:");
   const channel = (p) => (isVideo(p) && p.feed_url !== "youtube:videos" ? p.author : "") || "";
   const SORTS = {
-    added: ["Recently added", (a, b) => b.id - a.id],
+    added: ["Recent", (a, b) => b.id - a.id],
     name: ["Name", (a, b) => (a.title || "").localeCompare(b.title || "", "ja")],
     channel: ["Channel", (a, b) => channel(a).localeCompare(channel(b), "ja") || (a.title || "").localeCompare(b.title || "", "ja")],
     progress: ["Progress", (a, b) => (b.transcribed || 0) - (a.transcribed || 0) || b.id - a.id],
