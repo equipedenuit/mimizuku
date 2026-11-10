@@ -652,15 +652,13 @@ h2.section-title { margin: 28px 4px 8px; }
 .pill-btn { border-radius: 17px; border: 0; background: var(--surface); color: var(--fg); }
 .fav { background: var(--surface); }
 
-/* Player: the video with rounded corners, the transcript in bold like song lyrics.
-   Lines not playing are grey; in the playing line, words already spoken turn black. */
+/* Player: the video with rounded corners. */
 .player { background: var(--bg); }
 .video-box { background: none; padding: 0 16px; }
 .video-box video { border-radius: 14px; }
-.seg { font-weight: 700; font-size: 21px; line-height: 1.6; color: var(--dim); padding: 10px 6px; }
-.seg.active { background: none; color: var(--dim); }
-.seg.active .w.spoken { color: var(--fg); }
-.seg .seg-tr { font-weight: 500; color: var(--fg-2); font-size: 15px; }
+/* Transcript as in the first version: the playing line stands out in a block, and its
+   words turn burnt orange as they are spoken. */
+.seg.active { background: var(--surface); }
 .seg-time { color: var(--fg-3); font-weight: 500; }
 .controls { border-top: 0; }
 .scrubber { accent-color: var(--fg); }
