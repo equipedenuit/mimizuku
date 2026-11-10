@@ -623,7 +623,13 @@ async function playerPage(eid) {
     const s = player.segs[i];
     if (s) {
       const ws = s.textEl.children;
-      for (let k = 0; k < s.words.length; k++) ws[k].classList.toggle("spoken", s.words[k].start <= t);
+      let last = null;
+      for (let k = 0; k < s.words.length; k++) {
+        const on = s.words[k].start <= t;
+        ws[k].classList.toggle("spoken", on);
+        if (on) last = ws[k];
+      }
+      followSpoken(s, last);
     }
   }
 }
@@ -735,8 +741,23 @@ function scrollToActive(instant) {
   const s = player.segs[player.active];
   if (!s || !player.follow) return;
   const box = s.el.parentElement;
-  const target = s.el.offsetTop - box.clientHeight * 0.32;
-  box.scrollTo({ top: target, behavior: instant || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  // Put the line in the upper part of the screen, but always keep it whole when it fits;
+  // a line taller than the screen starts at the top and the spoken words are followed below.
+  const room = box.clientHeight - s.el.offsetHeight;
+  const margin = Math.max(12, Math.min(box.clientHeight * 0.2, room / 2));
+  scrollBox(box, s.el.offsetTop - margin, instant);
+}
+
+function scrollBox(box, top, instant) {
+  box.scrollTo({ top, behavior: instant || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+
+// In a line taller than the screen, keep the word being spoken in view.
+function followSpoken(s, word) {
+  if (!player.follow || !word) return;
+  const box = s.el.parentElement;
+  const y = word.getBoundingClientRect().bottom - box.getBoundingClientRect().top;
+  if (y > box.clientHeight - 24) scrollBox(box, box.scrollTop + y - box.clientHeight * 0.35);
 }
 
 function stepSentence(dir) {
@@ -1058,7 +1079,13 @@ function closeSheet(silent = false) {
   $("#sheet").hidden = true; $("#sheet-backdrop").hidden = true;
   CSS.highlights?.delete("lookup");
   sheet.stack = [];
-  if (!silent && sheet.wasPlaying) audio.play();
+  if (!silent && sheet.wasPlaying) {
+    // Playback resumes: go back to following the current line.
+    player.follow = true;
+    $(".follow-pill") && ($(".follow-pill").hidden = true);
+    scrollToActive();
+    audio.play();
+  }
   sheet.wasPlaying = false;
 }
 $("#sheet-backdrop").addEventListener("click", () => closeSheet());
