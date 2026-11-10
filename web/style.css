@@ -710,7 +710,7 @@ h2.section-title { margin: 28px 4px 8px; }
 }
 /* Burnt orange marks three things only: what is on or selected (tab, loop, translations,
    favorites), what is being read (spoken words, charts), and the main action of a row
-   (Add, Add to Anki, Transcribe). Filters stay black and white. */
+   (Add, Add to Anki, Transcribe). See also the brand rules below. */
 .yt-add, .chip:not(.done):not(.busy):not(.error) { color: var(--accent); }
 .bd-point-name { color: var(--fg); }
 /* Burnt orange one step darker in light mode, so orange text passes 4.5:1 on white, on grey
@@ -723,3 +723,12 @@ h2.section-title { margin: 28px 4px 8px; }
 .st-cell.l2 { background: color-mix(in srgb, var(--accent) 75%, var(--surface-2)); }
 .st-cell.l3 { background: color-mix(in srgb, var(--accent) 88%, var(--surface-2)); }
 .st-cell.l4 { background: var(--accent); }
+/* Burnt orange as the brand: the selected filter, the Play button, playback progress, and
+   the Add button carry it, on top of the active tab and the words being read. */
+.lib-tabs button.on { background: var(--accent); color: var(--on-accent); }
+.play-btn { background: var(--accent) !important; color: var(--on-accent) !important; }
+.play-btn:active { background: var(--accent) !important; }
+.scrubber { accent-color: var(--accent); }
+.topbar .icon-btn[aria-label="Add Podcast or Video"] { background: var(--accent); color: var(--on-accent); }
+.follow-pill { background: var(--accent); color: var(--on-accent); }
+@media (prefers-color-scheme: dark) { :root { --on-accent: #1c1b1a; } }
