@@ -230,7 +230,7 @@ async function libraryPage() {
     grid.replaceChildren(...shown.map((p) =>
       h("button", { class: "podcast-card", onclick: () => (location.hash = `#/podcast/${p.id}`) },
         p.image ? h("img", { src: p.image, alt: "", loading: "lazy" }) : h("div", { class: "cover-ph" }),
-        h("div", { class: "pc-title" }, p.title || "Untitled"),
+        h("div", { class: "pc-title", lang: "ja" }, p.title || "Untitled"),
         channel(p) ? h("div", { class: "pc-channel" }, channel(p)) : null,
         h("div", { class: "pc-meta" }, `${p.episodes} ${p.episodes === 1 ? (isVideo(p) ? "video" : "episode") : (isVideo(p) ? "videos" : "episodes")}, ${p.transcribed || 0} transcribed`))));
     if (!shown.length) grid.append(h("p", { class: "empty grid-empty" }, tab === "videos" ? "No videos yet. To add a YouTube video or playlist, use the + button." : "No podcasts yet. To add one, use the + button."));
@@ -286,7 +286,7 @@ async function podcastPage(pid) {
   const renderRow = (ep) => {
     const row = h("div", { class: "episode", role: "button", tabindex: "0", onclick: () => (location.hash = `#/episode/${ep.id}`) },
       h("div", { class: "ep-main" },
-        h("div", { class: "ep-title" }, ep.title),
+        h("div", { class: "ep-title", lang: "ja" }, ep.title),
         metaParts("ep-meta", [isPlaylist ? "" : fmtDate(ep.pub_date), fmtDur(ep.duration)])),
       statusChip(ep, (e) => transcribe(ep, e)));
     const old = rows.get(ep.id);
@@ -385,7 +385,7 @@ async function playerPage(eid) {
   if (isVideo) videoEl.poster = ep.image || ""; // the thumbnail until the video is downloaded
   if (media !== audio) { audio.pause(); audio = media; }
 
-  const transcript = h("div", { class: "transcript" });
+  const transcript = h("div", { class: "transcript", lang: "ja" });
   const videoBox = isVideo ? h("div", { class: "video-box" }, videoEl) : null;
   const followPill = h("button", { class: "follow-pill", hidden: true, onclick: () => { player.follow = true; followPill.hidden = true; scrollToActive(true); } }, "Back to Current Line");
   const scrubber = h("input", { class: "scrubber", type: "range", min: 0, max: 1000, value: 0, step: 1, "aria-label": "Position" });
@@ -642,7 +642,7 @@ async function toggleTranslation(eid, seg, btn) {
   const shown = seg.el.querySelector(".seg-tr");
   if (shown) { shown.remove(); btn.classList.remove("on"); return; }
   btn.classList.add("on");
-  const box = h("div", { class: "seg-tr" }, "…");
+  const box = h("div", { class: "seg-tr", lang: "en" }, "…");
   seg.el.append(box);
   try {
     box.textContent = (await api(`/api/episodes/${eid}/translate`, { json: { index: seg.i } })).text;
@@ -654,7 +654,7 @@ async function toggleTranslation(eid, seg, btn) {
 
 function showTranslation(seg, text) {
   const box = seg.el.querySelector(".seg-tr");
-  if (box) box.textContent = text; else seg.el.append(h("div", { class: "seg-tr" }, text));
+  if (box) box.textContent = text; else seg.el.append(h("div", { class: "seg-tr", lang: "en" }, text));
   seg.trBtn.classList.add("on");
 }
 
@@ -729,7 +729,7 @@ function scrollToActive(instant) {
   if (!s || !player.follow) return;
   const box = s.el.parentElement;
   const target = s.el.offsetTop - box.clientHeight * 0.32;
-  box.scrollTo({ top: target, behavior: instant ? "auto" : "smooth" });
+  box.scrollTo({ top: target, behavior: instant || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 
 function stepSentence(dir) {
@@ -868,7 +868,8 @@ $("#sheet-body").addEventListener("click", (e) => {
 async function renderLookup() {
   const query = sheet.stack[sheet.stack.length - 1];
   const bodyEl = $("#sheet-body");
-  $("#sheet").hidden = false; $("#sheet-backdrop").hidden = false;
+  if ($("#sheet").hidden) { $("#sheet").hidden = false; $("#sheet").focus({ preventScroll: true }); } // keyboard and screen readers follow the dictionary
+  $("#sheet-backdrop").hidden = false;
   const res = await api(`/api/lookup?q=${encodeURIComponent(query)}`);
   const isRoot = sheet.stack.length === 1;
   if (isRoot && sheet.ctx) highlightMatch(sheet.ctx.seg, sheet.ctx.offset, res.length);
@@ -965,7 +966,7 @@ function renderEntry(entry, matchLength) {
     groups.at(-1).defs.push(d);
   }
   return h("div", { class: "entry", dataset: { expression: entry.expression } },
-    h("div", { class: "entry-head" }, h("div", { class: "entry-word" }, word), sheet.ctx ? ankiBtn : null),
+    h("div", { class: "entry-head" }, h("div", { class: "entry-word", lang: "ja" }, word), sheet.ctx ? ankiBtn : null),
     groups.map((g) => h("div", { class: "dict-block" },
       h("div", { class: "dict-label", style: `background:${dictColor(g.dictionary)}` }, g.dictionary.replace(/\s*\[.*\]$/, "")),
       g.defs.map((d) => renderGlossary(d)))));
@@ -1248,7 +1249,7 @@ function ytRow(item) {
     item.thumb ? h("img", { class: { channel: "yt-avatar", podcast: "pod-thumb" }[item.kind] || "yt-thumb", src: item.thumb, alt: "", loading: "lazy" })
       : h("div", { class: { channel: "yt-avatar", podcast: "pod-thumb" }[item.kind] || "yt-thumb" }),
     h("div", { class: "yt-info" },
-      h("div", { class: "yt-title" }, item.title),
+      h("div", { class: "yt-title", lang: "ja" }, item.title),
       item.kind === "podcast" ? h("div", { class: "yt-author" }, item.channel)
         : item.kind !== "channel" && item.channel ? h("button", { class: "yt-channel", onclick: openChannel }, item.channel) : null,
       metaParts("yt-meta", meta)),
@@ -1408,7 +1409,7 @@ async function favoritesPage() {
 
   for (const fav of favs) {
     // One span per word when the timings are known, so the words light up as they are spoken.
-    const textEl = h("span", { class: "fav-text" }, fav.words?.length ? fav.words.map(([, w]) => h("span", { class: "w" }, w)) : fav.text);
+    const textEl = h("span", { class: "fav-text", lang: "ja" }, fav.words?.length ? fav.words.map(([, w]) => h("span", { class: "w" }, w)) : fav.text);
     const seg = { text: fav.text, start: fav.start, end: fav.end, textEl, fav };
     textEl.addEventListener("click", (e) => {
       const offset = caretOffset(textEl, e.clientX, e.clientY);
@@ -1457,7 +1458,7 @@ function renderBreakdown(bd) {
     items.map((g) => h("div", { class: "bd-point" }, h("span", { class: "bd-point-name" }, g.point), " ", g.explanation))) : null;
   return h("div", {},
     h("div", { class: "bd-chunks" }, bd.chunks.map((c) => h("div", { class: "bd-chunk" },
-      h("div", { class: "bd-jp" }, c.jp, c.reading && c.reading !== c.jp ? h("span", { class: "bd-reading" }, c.reading) : null),
+      h("div", { class: "bd-jp", lang: "ja" }, c.jp, c.reading && c.reading !== c.jp ? h("span", { class: "bd-reading" }, c.reading) : null),
       h("div", { class: "bd-meaning" }, c.meaning, c.note ? h("div", { class: "bd-note" }, c.note) : null)))),
     notes("Grammar", bd.grammar),
     notes("Spoken Japanese", bd.spoken),
