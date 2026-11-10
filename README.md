@@ -6,7 +6,7 @@
 
 Mimizuku turns Japanese podcasts and YouTube videos into reading material. Every episode gets a transcript that follows the audio word by word. Tap any word to see its meaning, keep the lines that matter, and send new words to Anki in one tap.
 
-Everything runs on your own computer. Your graphics card writes the transcripts, and your phone or any web browser becomes the player. There is no subscription, no account, and no cloud service.
+Mimizuku runs on your own computer, and your phone or any web browser becomes the player. Transcripts come either from Whisper, free and private on your graphics card, or from MAI-Transcribe-2, an online engine that handles hard speech better. Translations and line breakdowns are optional online features. Everything else works without an account or a subscription.
 
 ## Features
 
@@ -14,7 +14,7 @@ Everything runs on your own computer. Your graphics card writes the transcripts,
 
 - **Podcasts and YouTube in one library.** Add a show with its Spotify, Apple Podcasts, or RSS link, or paste a YouTube video or playlist. New episodes appear on their own.
 - **Built-in search.** The **Search** tab finds podcasts in the Apple Podcasts directory, as well as YouTube videos, playlists, and channels.
-- **Transcripts in seconds.** One button transcribes an episode. Whisper large-v3 runs for free on your graphics card, and the optional MAI-Transcribe-2 engine handles hard speech even better.
+- **Transcripts in seconds.** One button transcribes an episode, with the engine of your choice in **Settings**.
 - **A player made for reading.** The transcript scrolls with the audio and lights up each word as it is spoken. Loop a line until it clicks, move from line to line, and slow the speed down when needed.
 
 ### Understand
@@ -34,7 +34,8 @@ Everything runs on your own computer. Your graphics card writes the transcripts,
 
 ## Requirements
 
-- A **Linux** computer with an **NVIDIA graphics card** (6 GB of video memory or more)
+- A **Linux** computer
+- An **NVIDIA graphics card** with 6 GB of video memory or more, for free transcription with Whisper. Without one, use MAI-Transcribe-2.
 - About **10 GB** of free disk space
 - An **iPhone**, an **Android** phone, or another computer with a web browser
 
@@ -44,7 +45,7 @@ The commands below are for **Debian, Ubuntu, and their derivatives**. On other d
 
 Run each command in a terminal. Commands that start with `sudo` ask for your password.
 
-### 1. Check the graphics card driver
+### 1. Check the graphics card driver (Whisper only)
 
 ```bash
 nvidia-smi
@@ -73,7 +74,7 @@ uv pip install --python .venv -r requirements.txt
 .venv/bin/python -c "import stable_whisper; stable_whisper.load_faster_whisper('large-v3')"
 ```
 
-This step downloads about 7 GB, including the speech recognition model, so it can take a while.
+This step downloads about 7 GB, including the Whisper model, so it can take a while. If you only use MAI-Transcribe-2, skip the last command.
 
 ### 4. Start Mimizuku
 
@@ -139,9 +140,9 @@ Mimizuku now starts with your computer. To check that it is running, use `system
 ## Tips
 
 - **Keyboard shortcuts.** In the player on a computer, **Space** plays or pauses, **←** and **→** move between lines, **L** loops the current line, and **T** shows or hides every translation.
-- **Translations and MAI-Transcribe-2** need an [OpenRouter](https://openrouter.ai) key, entered in **Settings**. A translated line costs a tiny fraction of a cent. MAI-Transcribe-2 costs about $0.10 per hour of audio, and the audio is sent to Microsoft.
+- **Online features.** MAI-Transcribe-2, translations, and line breakdowns need an [OpenRouter](https://openrouter.ai) key, entered in **Settings**. A translated line costs a tiny fraction of a cent. MAI-Transcribe-2 costs about $0.10 per hour of audio, and the audio is sent to Microsoft. Whisper keeps everything on your computer.
 - **Disk space.** Episodes, videos, transcripts, favorites, and dictionaries are stored in `~/mimizuku/data/`. A 1080p video takes about 150 to 250 MB per 10 minutes. Delete an episode or a video with the trash button in the player, or remove a whole podcast from its page. Deleted podcast episodes do not come back when the feed refreshes.
-- **Graphics card.** Mimizuku only uses it while transcribing, and frees it 3 minutes after the last transcription.
+- **Graphics card.** Whisper only uses it while transcribing, and frees it 3 minutes after the last transcription.
 
 ## Troubleshooting
 
