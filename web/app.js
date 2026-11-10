@@ -142,6 +142,11 @@ function renderGlossary(def, layout) {
     onInternalLink: ({ query }) => lookupHistoryPush(query),
     onExternalLink: ({ href }) => window.open(href, "_blank", "noopener"),
   });
+  // Some dictionaries start their collapsible summaries with their own triangle (▶例文4件):
+  // hide the browser's marker there, so it does not show twice.
+  for (const sum of content.querySelectorAll("summary")) {
+    if (/^\s*[▶▷►▸]/.test(sum.textContent)) sum.classList.add("own-marker");
+  }
   return content;
 }
 
@@ -947,9 +952,10 @@ function dictColor(name) {
 const KNOWN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/></svg>';
 
 function renderEntry(entry, matchLength) {
+  // The reading sits on its own line above the word: as ruby, Safari spaced it out (ぜ ん ぜ ん).
   const word = entry.reading && entry.reading !== entry.expression
-    ? h("ruby", {}, entry.expression, h("rt", {}, entry.reading))
-    : h("span", {}, entry.expression);
+    ? [h("span", { class: "entry-reading" }, entry.reading), h("span", { class: "entry-expression" }, entry.expression)]
+    : h("span", { class: "entry-expression" }, entry.expression);
   const ankiBtn = h("button", { class: "anki-btn", onclick: () => {
     // Already in Anki: the first tap only says so, a second tap adds another card.
     if (ankiBtn.dataset.known && !ankiBtn.dataset.confirm) {
