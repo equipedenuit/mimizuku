@@ -850,7 +850,6 @@ async function openLookup({ text, seg, offset }) {
   highlightMatch(seg, offset, 1);
   // Let the pulse show for a moment before the sheet slides over the transcript.
   if (flashChar(seg.textEl, offset) && $("#sheet").hidden) await new Promise((r) => setTimeout(r, 140));
-  $("#sheet-body").replaceChildren(h("div", { class: "lookup-wait", "aria-label": "Looking up" }, h("span"), h("span"), h("span")));
   if (!dicts.loaded) await loadDictionaries();
   if (!sheet.stack.length) {
     sheet.wasPlaying = !audio.paused;
@@ -903,10 +902,15 @@ $("#sheet-body").addEventListener("click", (e) => {
 async function renderLookup() {
   const query = sheet.stack[sheet.stack.length - 1];
   const bodyEl = $("#sheet-body");
-  if ($("#sheet").hidden) { $("#sheet").hidden = false; $("#sheet").focus({ preventScroll: true }); } // keyboard and screen readers follow the dictionary
-  $("#sheet-backdrop").hidden = false;
-  if (sheet.stack.length > 1) bodyEl.replaceChildren(h("div", { class: "lookup-wait", "aria-label": "Looking up" }, h("span"), h("span"), h("span")));
-  const res = await api(`/api/lookup?q=${encodeURIComponent(query)}`);
+  // The sheet opens once the definitions are there, so it never flashes up empty. Only a slow
+  // lookup (over 300 ms) opens it early with three dots.
+  const open = () => {
+    if ($("#sheet").hidden) { $("#sheet").hidden = false; $("#sheet").focus({ preventScroll: true }); } // keyboard and screen readers follow the dictionary
+    $("#sheet-backdrop").hidden = false;
+  };
+  const slow = setTimeout(() => { bodyEl.replaceChildren(h("div", { class: "lookup-wait", "aria-label": "Looking up" }, h("span"), h("span"), h("span"))); open(); }, 300);
+  const res = await api(`/api/lookup?q=${encodeURIComponent(query)}`).finally(() => clearTimeout(slow));
+  open();
   const isRoot = sheet.stack.length === 1;
   if (isRoot && sheet.ctx) highlightMatch(sheet.ctx.seg, sheet.ctx.offset, res.length);
   const nav = sheet.stack.length > 1
