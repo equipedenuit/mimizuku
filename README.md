@@ -4,7 +4,7 @@
 
 <p align="center"><b>Learn Japanese from the podcasts and videos you actually enjoy.</b></p>
 
-Mimizuku turns Japanese podcasts and YouTube videos into reading material. Every episode gets a transcript that follows the audio word by word. Tap any word to see its meaning, keep the lines that matter, and send new words to Anki in one tap.
+Mimizuku turns Japanese podcasts and YouTube videos into reading material. Each episode you transcribe gets a transcript that follows the audio word by word. Tap any word to see its meaning, keep the lines that matter, and send new words to Anki in one tap.
 
 Mimizuku runs on your own computer, and your phone or any web browser becomes the player. Transcripts come either from Whisper, free and private on your graphics card, or from MAI-Transcribe-2, an online engine that handles hard speech better. Translations and line breakdowns are optional online features. Everything else works without an account or a subscription.
 
@@ -21,12 +21,12 @@ Mimizuku runs on your own computer, and your phone or any web browser becomes th
 
 - **Instant dictionary.** Tap a word to see its definitions. Conjugated forms are recognized, so 見放してない leads to 見放す. Any Yomitan dictionary works.
 - **Translations on demand.** Translate a single line, or every line of an episode at once. For a hard video, watch it with the translations first, then hide them and watch it again.
-- **Line breakdowns.** Star a line to keep it in **Favorites**. There, Mimizuku splits it into its words, explains the grammar and the features of spoken Japanese, and gives both a literal and a natural translation.
+- **Line breakdowns.** In **Favorites**, Mimizuku splits a line into its words, explains the grammar and the features of spoken Japanese, and gives both a literal and a natural translation.
 
 ### Remember
 
 - **Anki cards in one tap.** Each card holds the word, the sentence, its audio, the pronunciation, and the definitions. Cards from videos also get a picture of the scene. Words already in Anki are marked.
-- **Favorite lines.** Each favorite keeps its own audio clip, so it stays playable even after the episode is deleted.
+- **Favorite lines.** Star a line to keep it in **Favorites**, with its own audio clip, so it stays playable even after the episode is deleted.
 
 ### Track your progress
 
@@ -45,7 +45,7 @@ Mimizuku offers two transcription engines. Choose one in **Settings**, and switc
 | **Privacy** | The audio never leaves your computer | The audio is sent to Microsoft through OpenRouter |
 | **Account** | None | An [OpenRouter](https://openrouter.ai) key |
 
-Translations and line breakdowns always run online, with Claude Haiku through the same OpenRouter key. Without a key, everything else still works.
+Translations and line breakdowns always run online, with Claude Haiku through the same OpenRouter key. Without a key, use Whisper: everything else works.
 
 Keep in mind:
 
@@ -54,9 +54,9 @@ Keep in mind:
 
 ### What the online features cost
 
-These estimates use the prices of November 2026. Translating an hour of speech takes about 750 lines. OpenRouter adds a small fee when you buy credits.
+These estimates use the prices of November 2026 and a talkative video, about 750 lines per hour. OpenRouter adds a small fee when you buy credits.
 
-| Each month | MAI-Transcribe-2 only | MAI-Transcribe-2 and translating every line |
+| Hours per month | MAI-Transcribe-2 only | MAI-Transcribe-2 and every line translated |
 |---|---|---|
 | 5 hours (about 10 minutes a day) | $0.50 | $0.60 |
 | 10 hours | $1.00 | $1.20 |
