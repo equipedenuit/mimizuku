@@ -32,6 +32,39 @@ Mimizuku runs on your own computer, and your phone or any web browser becomes th
 
 - **Statistics.** See your listening time by day, week, month, or year, along with lookups, distinct words, and Anki cards. A streak counter and an activity heatmap show your consistency. Time watched on YouTube in the browser is included when the [Mikan](https://addons.mozilla.org/firefox/addon/mikan-tracker/) extension is installed.
 
+## Choosing between local and online
+
+Mimizuku offers two transcription engines. Choose one in **Settings**, and switch at any time.
+
+| | Whisper, on your computer | MAI-Transcribe-2, online |
+|---|---|---|
+| **Cost** | Free | About $0.10 per hour of audio |
+| **Accuracy** | Very good on clear speech | Better on fast, casual, or noisy speech |
+| **Speed** | About 30 seconds for a 15-minute episode | A few seconds per episode |
+| **Hardware** | An NVIDIA graphics card with 6 GB of video memory or more | No graphics card needed |
+| **Privacy** | The audio never leaves your computer | The audio is sent to Microsoft through OpenRouter |
+| **Account** | None | An [OpenRouter](https://openrouter.ai) key |
+
+Translations and line breakdowns always run online, with Claude Haiku through the same OpenRouter key. Without a key, everything else still works.
+
+Keep in mind:
+
+- **The computer must stay on.** Mimizuku runs on your computer, and your phone only displays it. Whichever engine you choose, the computer has to be on and awake whenever you use the app.
+- **Nothing happens live.** An episode is transcribed before you watch it, and translations are made on request. Mimizuku cannot follow a live stream or translate speech as it happens.
+
+### What the online features cost
+
+These estimates use the prices of November 2026. Translating an hour of speech takes about 750 lines. OpenRouter adds a small fee when you buy credits.
+
+| Each month | MAI-Transcribe-2 only | MAI-Transcribe-2 and translating every line |
+|---|---|---|
+| 5 hours (about 10 minutes a day) | $0.50 | $0.60 |
+| 10 hours | $1.00 | $1.20 |
+| 30 hours (about 1 hour a day) | $3.00 | $3.60 |
+| 60 hours | $6.00 | $7.20 |
+
+With Whisper, transcription is free, and translating every line costs about $0.02 per hour: 30 hours cost about $0.60 a month. A line breakdown costs about $0.001, so 100 breakdowns cost about $0.10.
+
 ## Requirements
 
 - A **Linux** computer
@@ -140,7 +173,7 @@ Mimizuku now starts with your computer. To check that it is running, use `system
 ## Tips
 
 - **Keyboard shortcuts.** In the player on a computer, **Space** plays or pauses, **←** and **→** move between lines, **L** loops the current line, and **T** shows or hides every translation.
-- **Online features.** MAI-Transcribe-2, translations, and line breakdowns need an [OpenRouter](https://openrouter.ai) key, entered in **Settings**. A translated line costs a tiny fraction of a cent. MAI-Transcribe-2 costs about $0.10 per hour of audio, and the audio is sent to Microsoft. Whisper keeps everything on your computer.
+- **OpenRouter key.** Enter it in **Settings** to use MAI-Transcribe-2, translations, and line breakdowns.
 - **Disk space.** Episodes, videos, transcripts, favorites, and dictionaries are stored in `~/mimizuku/data/`. A 1080p video takes about 150 to 250 MB per 10 minutes. Delete an episode or a video with the trash button in the player, or remove a whole podcast from its page. Deleted podcast episodes do not come back when the feed refreshes.
 - **Graphics card.** Whisper only uses it while transcribing, and frees it 3 minutes after the last transcription.
 
