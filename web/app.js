@@ -487,13 +487,21 @@ async function playerPage(eid) {
 
   // --- audio
   const posKey = `pos:${eid}`;
+  // Only this episode's own media gives its position: never the one still loaded from before.
+  const savePos = () => { if (audio.dataset.eid === eid) store.set(posKey, audio.currentTime); };
   // A YouTube video can only be played once it has been downloaded to the computer.
   player.loadMedia = (available) => {
-    if (audio.dataset.eid === eid || (isVideo && !available)) return;
+    if (audio.dataset.eid === eid) return;
+    if (isVideo && !available) {
+      // Unload the previous video, so its position and end don't count for this one.
+      if (audio.dataset.eid) { audio.pause(); audio.removeAttribute("src"); audio.load(); audio.dataset.eid = ""; }
+      return;
+    }
     audio.src = `/api/episodes/${eid}/audio`;
     audio.dataset.eid = eid;
     const saved = store.get(posKey, 0);
-    if (saved > 1) audio.addEventListener("loadedmetadata", () => { audio.currentTime = saved; }, { once: true });
+    // Played to the end before: start again from the beginning.
+    if (saved > 1) audio.addEventListener("loadedmetadata", () => { if (saved < audio.duration - 2) audio.currentTime = saved; }, { once: true });
   };
   player.loadMedia(ep.local_audio);
   audio.playbackRate = speed;
@@ -518,7 +526,7 @@ async function playerPage(eid) {
   const onPlayState = () => {
     playBtn.innerHTML = audio.paused ? ICON.play : ICON.pause;
     setLabel(playBtn, audio.paused ? "Play" : "Pause");
-    if (!audio.paused) tick(); else { cancelAnimationFrame(player.raf); store.set(posKey, audio.currentTime); }
+    if (!audio.paused) tick(); else { cancelAnimationFrame(player.raf); savePos(); }
   };
   const onMeta = () => { tDur.textContent = fmtTime(audio.duration); };
   let lastSave = 0;
@@ -527,7 +535,7 @@ async function playerPage(eid) {
       scrubber.value = String(Math.round(audio.currentTime / audio.duration * 1000));
       tCur.textContent = fmtTime(audio.currentTime);
     }
-    if (Date.now() - lastSave > 5000) { lastSave = Date.now(); store.set(posKey, audio.currentTime); }
+    if (Date.now() - lastSave > 5000) { lastSave = Date.now(); savePos(); }
     update();
   };
   // --- immersion time (Stats): real time spent playing, counted from media progress so that seeks
@@ -567,7 +575,7 @@ async function playerPage(eid) {
   audio.addEventListener("timeupdate", onTime);
   // Played to the end: marked as played (or watched) in the list.
   const onEnded = () => {
-    if (!ep.played) api(`/api/episodes/${ep.id}/played`, { json: { played: true } }).then(() => { ep.played = true; }, () => {});
+    if (!ep.played && audio.dataset.eid === eid) api(`/api/episodes/${ep.id}/played`, { json: { played: true } }).then(() => { ep.played = true; }, () => {});
   };
   audio.addEventListener("ended", onEnded);
   onPlayState(); if (audio.duration) onMeta();
@@ -627,7 +635,7 @@ async function playerPage(eid) {
 
   cleanup = () => {
     audio.pause();
-    store.set(posKey, audio.currentTime);
+    savePos();
     cancelAnimationFrame(player.raf);
     audio.removeEventListener("play", onPlayState);
     audio.removeEventListener("pause", onPlayState);
