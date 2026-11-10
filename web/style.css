@@ -761,3 +761,7 @@ h2.section-title { margin: 28px 4px 8px; }
 .nav-icon svg { width: 24px; height: 24px; }
 .nav-item[aria-current="page"] .nav-icon { background: var(--container); color: var(--on-container); }
 .nav-item[aria-current="page"] { color: var(--fg); }
+/* Selected and active states use an apricot tint: warmer and less pink than a plain
+   light orange, with brown text (8:1). */
+:root { --container: #f6e5d6; --on-container: #7a2e0b; }
+@media (prefers-color-scheme: dark) { :root { --container: #4a2a17; --on-container: #f3d6bd; } }
