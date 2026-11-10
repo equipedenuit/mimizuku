@@ -394,11 +394,15 @@ async function podcastPage(pid) {
 // YouTube videos in a <video> shown above the transcript. `audio` points to the current one.
 const audioEl = new Audio();
 audioEl.preload = "metadata";
-const videoEl = document.createElement("video");
-videoEl.preload = "metadata";
-videoEl.playsInline = true;
-videoEl.setAttribute("playsinline", "");
-videoEl.addEventListener("click", () => (videoEl.paused ? videoEl.play() : videoEl.pause()));
+function makeVideo() {
+  const v = document.createElement("video");
+  v.preload = "metadata";
+  v.playsInline = true;
+  v.setAttribute("playsinline", "");
+  v.addEventListener("click", () => (v.paused ? v.play() : v.pause()));
+  return v;
+}
+let videoEl = makeVideo();
 let audio = audioEl;
 // loopIdx is the line being looped: fixed when the loop starts or you move to another line, so a
 // line that ends exactly where the next one starts doesn't hand the loop over to the next line.
@@ -424,6 +428,12 @@ async function playerPage(eid) {
   player.loop = false; player.loopIdx = -1; // the loop button starts off on every page
   document.title = ep.title;
   const isVideo = ep.media === "video";
+  // Another video: a fresh element, so iOS can't keep showing (or playing) the previous one.
+  if (isVideo && videoEl.dataset.eid !== eid) {
+    videoEl.pause(); videoEl.removeAttribute("src"); videoEl.load();
+    if (audio === videoEl) audio = (videoEl = makeVideo());
+    else videoEl = makeVideo();
+  }
   const media = isVideo ? videoEl : audioEl;
   if (isVideo) videoEl.poster = ep.image || ""; // the thumbnail until the video is downloaded
   if (media !== audio) { audio.pause(); audio = media; }

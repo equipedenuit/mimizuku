@@ -832,3 +832,4 @@ summary.own-marker::marker { content: ""; }
   border-radius: 999px; background: var(--container); color: var(--on-container); font-weight: 650; }
 .ep-played svg { width: 13px; height: 13px; }
 .episode.played .ep-title { color: var(--fg-3); }
+.episode .ep-meta { align-items: center; }
