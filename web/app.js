@@ -805,6 +805,28 @@ function caretOffset(root, x, y) {
   return null;
 }
 
+// Touch feedback: a short pulse of burnt orange on the tapped character (and a tiny vibration
+// where the phone supports it), so a tap visibly "hits" the word before the dictionary opens.
+function flashChar(root, offset) {
+  if (!root) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let pos = 0;
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (offset < pos + n.data.length) {
+      const range = document.createRange();
+      range.setStart(n, offset - pos); range.setEnd(n, offset - pos + 1);
+      const r = range.getBoundingClientRect();
+      if (!r.width) return;
+      const dot = h("div", { class: "tap-flash", style: `left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;width:${r.width * 1.6}px;height:${r.width * 1.6}px` });
+      document.body.append(dot);
+      dot.addEventListener("animationend", () => dot.remove());
+      navigator.vibrate?.(8);
+      return true;
+    }
+    pos += n.data.length;
+  }
+}
+
 function highlightMatch(seg, offset, length) {
   if (!CSS.highlights || !length) return;
   const walker = document.createTreeWalker(seg.textEl, NodeFilter.SHOW_TEXT);
@@ -826,6 +848,8 @@ async function openLookup({ text, seg, offset }) {
   // Instant feedback: the tapped character lights up and the sheet opens with a placeholder
   // right away; the match then grows to the whole word once the lookup answers.
   highlightMatch(seg, offset, 1);
+  // Let the pulse show for a moment before the sheet slides over the transcript.
+  if (flashChar(seg.textEl, offset) && $("#sheet").hidden) await new Promise((r) => setTimeout(r, 140));
   $("#sheet-body").replaceChildren(h("div", { class: "lookup-wait", "aria-label": "Looking up" }, h("span"), h("span"), h("span")));
   if (!dicts.loaded) await loadDictionaries();
   if (!sheet.stack.length) {
@@ -876,17 +900,6 @@ $("#sheet-body").addEventListener("click", (e) => {
   if (text) lookupHistoryPush(text);
 });
 
-// The tapped sentence at the top of the dictionary, with the matched word marked: on a phone
-// the sheet covers the transcript, so this shows which word was looked up.
-function lookupContext(text, offset, length) {
-  const len = Math.max(1, length || 1);
-  const from = Math.max(0, offset - 14), to = Math.min(text.length, offset + len + 14);
-  return h("div", { class: "lookup-context", lang: "ja" },
-    from > 0 ? "…" : "", text.slice(from, offset),
-    h("mark", {}, text.slice(offset, offset + len)),
-    text.slice(offset + len, to), to < text.length ? "…" : "");
-}
-
 async function renderLookup() {
   const query = sheet.stack[sheet.stack.length - 1];
   const bodyEl = $("#sheet-body");
@@ -898,7 +911,7 @@ async function renderLookup() {
   if (isRoot && sheet.ctx) highlightMatch(sheet.ctx.seg, sheet.ctx.offset, res.length);
   const nav = sheet.stack.length > 1
     ? h("div", { class: "lookup-nav" }, iconBtn("back", "Back", () => { sheet.stack.pop(); renderLookup(); }), query.slice(0, res.length || query.length))
-    : isRoot && sheet.ctx?.seg ? lookupContext(sheet.ctx.seg.text, sheet.ctx.offset, res.length) : null;
+    : null;
   if (!res.entries.length) {
     bodyEl.replaceChildren(nav || "", h("div", { class: "no-result" }, "No results"));
     return;
