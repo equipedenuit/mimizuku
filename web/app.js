@@ -248,7 +248,7 @@ async function libraryPage() {
 
   view.append(
     h("header", { class: "topbar wide" },
-      h("h1", {}, "Library"),
+      h("h1", { class: "brand" }, h("img", { src: "/static/icons/owl.png", alt: "" }), "Mimizuku"),
       iconBtn("plus", "Add Podcast or Video", () => { form.hidden = !form.hidden; if (!form.hidden) input.focus(); }),
       iconBtn("gear", "Open Settings", () => (location.hash = "#/settings"))),
     h("div", { class: "page wide" }, form,

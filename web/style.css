@@ -784,3 +784,6 @@ h2.section-title { margin: 28px 4px 8px; }
 /* Line buttons that are on (translation shown, favorite) are simply burnt orange, without a
    tinted block: with every translation shown, a column of tinted blocks looked like tabs. */
 .seg-tr-btn.on, .seg-fav-btn.on { background: none !important; color: var(--accent) !important; }
+/* The library page carries the brand: the owl with the app name. */
+.topbar h1.brand { display: flex; align-items: center; gap: 6px; }
+.topbar h1.brand img { height: 44px; width: auto; margin: -6px 0 -6px -2px; }
