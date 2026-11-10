@@ -12,26 +12,28 @@ Mimizuku runs on your own computer, and your phone or any web browser becomes th
 
 ### Listen and read
 
-- **Podcasts and YouTube in one library.** Add a show with its Spotify, Apple Podcasts, or RSS link, or paste a YouTube video or playlist. New episodes appear on their own.
-- **Built-in search.** The **Search** tab finds podcasts in the Apple Podcasts directory, as well as YouTube videos, playlists, and channels.
-- **Transcripts in seconds.** One button transcribes an episode, with the engine of your choice in **Settings**.
-- **A player made for reading.** The transcript scrolls with the audio and lights up each word as it is spoken. Loop a line until it clicks, move from line to line, and slow the speed down when needed.
-
 <p align="center">
   <img src="docs/screenshots/library.jpg" alt="Library with podcasts and YouTube videos" width="300">
   <img src="docs/screenshots/player.jpg" alt="Player with a transcript that follows the audio and its translations" width="300">
 </p>
 
-### Understand
+<p align="center"><img src="docs/screenshots/desktop.jpg" alt="The player on a computer, with the video next to the transcript" width="100%"></p>
 
-- **Instant dictionary.** Tap a word to see its definitions. Conjugated forms are recognized, so 見放してない leads to 見放す. Any Yomitan dictionary works.
-- **Translations on demand.** Translate a single line, or every line of an episode at once. For a hard video, watch it with the translations first, then hide them and watch it again.
-- **Line breakdowns.** In **Favorites**, Mimizuku splits a line into its words, explains the grammar and the features of spoken Japanese, and gives both a literal and a natural translation.
+- **Podcasts and YouTube in one library.** Add a show with its Spotify, Apple Podcasts, or RSS link, or paste a YouTube video or playlist. New episodes appear on their own.
+- **Built-in search.** The **Search** tab finds podcasts in the Apple Podcasts directory, as well as YouTube videos, playlists, and channels.
+- **Transcripts in seconds.** One button transcribes an episode, with the engine of your choice in **Settings**.
+- **A player made for reading.** The transcript scrolls with the audio and lights up each word as it is spoken. Loop a line until it clicks, move from line to line, and slow the speed down when needed.
+
+### Understand
 
 <p align="center">
   <img src="docs/screenshots/dict.jpg" alt="Dictionary with the Add to Anki button" width="300">
   <img src="docs/screenshots/favorites.jpg" alt="Favorite line broken down into words and grammar" width="300">
 </p>
+
+- **Instant dictionary.** Tap a word to see its definitions. Conjugated forms are recognized, so 見放してない leads to 見放す. Any Yomitan dictionary works.
+- **Translations on demand.** Translate a single line, or every line of an episode at once. For a hard video, watch it with the translations first, then hide them and watch it again.
+- **Line breakdowns.** In **Favorites**, Mimizuku splits a line into its words, explains the grammar and the features of spoken Japanese, and gives both a literal and a natural translation.
 
 ### Remember
 
@@ -40,13 +42,11 @@ Mimizuku runs on your own computer, and your phone or any web browser becomes th
 
 ### Track your progress
 
-- **Statistics.** See your daily average for any week, month, or year, with one bar per day, week, or month, along with lookups, new words, and Anki cards. A streak counter shows your consistency. Time watched on YouTube in the browser is included when the [Mikan](https://addons.mozilla.org/firefox/addon/mikan-tracker/) extension is installed.
-
 <p align="center">
   <img src="docs/screenshots/stats.jpg" alt="Statistics for one week" width="300">
 </p>
 
-<p align="center"><img src="docs/screenshots/desktop.jpg" alt="The player on a computer, with the video next to the transcript" width="100%"></p>
+- **Statistics.** See your daily average for any week, month, or year, with one bar per day, week, or month, along with lookups, new words, and Anki cards. A streak counter shows your consistency. Time watched on YouTube in the browser is included when the [Mikan](https://addons.mozilla.org/firefox/addon/mikan-tracker/) extension is installed.
 
 ## Choosing between local and online
 
