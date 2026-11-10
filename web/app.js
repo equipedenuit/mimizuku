@@ -73,6 +73,8 @@ const ICON = {
   starFill: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3.2l2.7 5.5 6 .9-4.35 4.25 1.03 6-5.38-2.83-5.38 2.83 1.03-6L3.3 9.6l6-.9z"/></svg>',
   breakdown: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12h-8M21 6H8M21 18h-8M3 6v4a2 2 0 0 0 2 2h3M3 10v6a2 2 0 0 0 2 2h3"/></svg>',
   open: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>',
   trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>',
 };
 // Metadata shown as separate words with space between them, rather than "a · b · c" strings.
@@ -199,7 +201,7 @@ window.addEventListener("hashchange", route);
 async function libraryPage() {
   document.title = "Mimizuku";
   const podcasts = await api("/api/podcasts");
-  const input = h("input", { class: "field", type: "url", placeholder: "Paste a podcast, video, or playlist link", autocomplete: "off" });
+  const input = h("input", { class: "field", type: "url", placeholder: "Paste a podcast, video, playlist, or channel link", autocomplete: "off" });
   const addBtn = h("button", { class: "btn", type: "submit" }, "Add");
   const form = h("form", {
     class: "add-form", hidden: podcasts.length > 0,
@@ -219,7 +221,9 @@ async function libraryPage() {
 
   // Podcasts and YouTube lists (single videos and playlists) are shown on two tabs, sorted as chosen.
   const isVideo = (p) => (p.feed_url || "").startsWith("youtube:");
-  const channel = (p) => (isVideo(p) && p.feed_url !== "youtube:videos" ? p.author : "") || "";
+  // A playlist shows its channel; a whole channel is its own title.
+  const channel = (p) => ((p.feed_url || "").startsWith("youtube:channel:") ? p.title
+    : isVideo(p) && p.feed_url !== "youtube:videos" ? p.author : "") || "";
   const SORTS = {
     added: ["Recent", (a, b) => b.id - a.id],
     name: ["Name", (a, b) => (a.title || "").localeCompare(b.title || "", "ja")],
@@ -238,9 +242,9 @@ async function libraryPage() {
       h("button", { class: "podcast-card", onclick: () => (location.hash = `#/podcast/${p.id}`) },
         p.image ? h("img", { src: p.image, alt: "", loading: "lazy" }) : h("div", { class: "cover-ph" }),
         h("div", { class: "pc-title", lang: "ja" }, p.title || "Untitled"),
-        channel(p) ? h("div", { class: "pc-channel" }, channel(p)) : null,
+        channel(p) && channel(p) !== p.title ? h("div", { class: "pc-channel" }, channel(p)) : null,
         h("div", { class: "pc-meta" }, `${p.episodes} ${p.episodes === 1 ? (isVideo(p) ? "video" : "episode") : (isVideo(p) ? "videos" : "episodes")}, ${p.transcribed || 0} transcribed`))));
-    if (!shown.length) grid.append(h("p", { class: "empty grid-empty" }, tab === "videos" ? "No videos yet. To add a YouTube video or playlist, use the + button." : "No podcasts yet. To add one, use the + button."));
+    if (!shown.length) grid.append(h("p", { class: "empty grid-empty" }, tab === "videos" ? "No videos yet. To add a YouTube video, playlist, or channel, use the + button." : "No podcasts yet. To add one, use the + button."));
   };
   const tabBtn = (id, label) => h("button", { class: tab === id ? "on" : "", onclick: (e) => {
     tab = id; store.set("libTab", id);
@@ -259,7 +263,7 @@ async function libraryPage() {
       iconBtn("plus", "Add Podcast or Video", () => { form.hidden = !form.hidden; if (!form.hidden) input.focus(); }),
       iconBtn("gear", "Open Settings", () => (location.hash = "#/settings"))),
     h("div", { class: "page wide" }, form,
-      podcasts.length ? [bar, grid] : h("p", { class: "empty" }, "Add a podcast with its Spotify, Apple Podcasts, or feed link, or add a YouTube video or a whole playlist.")));
+      podcasts.length ? [bar, grid] : h("p", { class: "empty" }, "Add a podcast with its Spotify, Apple Podcasts, or feed link, or add a YouTube video, a playlist, or a whole channel.")));
 }
 
 // ---------------------------------------------------------------- podcast page
@@ -281,7 +285,8 @@ async function podcastPage(pid) {
   const list = h("div");
   const more = h("button", { class: "btn secondary more", hidden: true }, "Show More Episodes");
   const rows = new Map();
-  let isPlaylist = false; // YouTube playlists have no dates: their videos are listed in playlist order
+  let isPlaylist = false; // YouTube playlists and channels have no dates: their videos are listed in order
+  let podcast = null;
 
   const transcribe = async (ep, e) => {
     e.stopPropagation();
@@ -290,20 +295,51 @@ async function podcastPage(pid) {
     renderRow(ep);
     schedulePoll();
   };
+  const isVideos = () => (podcast?.feed_url || "").startsWith("youtube:");
+  const togglePlayed = async (ep) => {
+    const played = !ep.played;
+    try {
+      await api(`/api/episodes/${ep.id}/played`, { json: { played } });
+      ep.played = played;
+      renderRow(ep);
+    } catch (e) { toast(e.message, 4000); }
+  };
+  const remove = async (ep) => {
+    if (!(await deleteEpisode(ep, isVideos()))) return;
+    const item = rows.get(ep.id);
+    rows.delete(ep.id);
+    item.style.height = `${item.offsetHeight}px`;
+    requestAnimationFrame(() => item.classList.add("removing"));
+    setTimeout(() => item.remove(), 260);
+    offset--;
+    // The YouTube list disappears with its last video: go back to the library then.
+    if (!rows.size && podcast.feed_url === "youtube:videos") location.hash = "#/";
+  };
   const renderRow = (ep) => {
-    const row = h("div", { class: "episode", role: "button", tabindex: "0", onclick: () => (location.hash = `#/episode/${ep.id}`) },
+    const vid = isVideos();
+    // Videos added one by one, or a playlist mixing channels: show each video's channel.
+    const showChannel = ep.channel && ep.channel !== podcast.title && ep.channel !== podcast.author;
+    const row = h("div", { class: ep.played ? "episode played" : "episode", role: "button", tabindex: "0", onclick: () => (location.hash = `#/episode/${ep.id}`) },
       h("div", { class: "ep-main" },
         h("div", { class: "ep-title", lang: "ja" }, ep.title),
-        metaParts("ep-meta", [isPlaylist ? "" : fmtDate(ep.pub_date), fmtDur(ep.duration)])),
+        metaParts(showChannel ? "ep-meta has-channel" : "ep-meta",
+          [showChannel ? ep.channel : "", ep.played ? (vid ? "Watched" : "Played") : "", isPlaylist ? "" : fmtDate(ep.pub_date), fmtDur(ep.duration)])),
       statusChip(ep, (e) => transcribe(ep, e)));
+    // Swipe right to mark as played (or not), swipe left to show Delete.
+    const item = swipeRow(row, {
+      start: { label: ep.played ? (vid ? "Mark as Unwatched" : "Mark as Unplayed") : (vid ? "Mark as Watched" : "Mark as Played"),
+        icon: ep.played ? "undo" : "check", run: () => togglePlayed(ep) },
+      end: { label: "Delete", run: () => remove(ep) },
+    });
     const old = rows.get(ep.id);
-    if (old) old.replaceWith(row); else list.append(row);
-    rows.set(ep.id, row);
+    if (old) old.replaceWith(item); else list.append(item);
+    rows.set(ep.id, item);
   };
 
   const load = async () => {
     const data = await api(`/api/podcasts/${pid}/episodes?offset=${offset}&limit=${PAGE}`);
-    isPlaylist = (data.podcast.feed_url || "").startsWith("youtube:playlist:");
+    podcast = data.podcast;
+    isPlaylist = /^youtube:(playlist|channel):/.test(podcast.feed_url || "");
     data.episodes.forEach(renderRow);
     offset += data.episodes.length;
     more.hidden = data.episodes.length < PAGE;
@@ -438,8 +474,7 @@ async function playerPage(eid) {
     h("header", { class: "topbar" },
       iconBtn("back", "Back", () => (location.hash = `#/podcast/${ep.podcast_id}`)),
       h("div", { class: "title-sm" }, h("div", { class: "t1" }, ep.title), h("div", { class: "t2" }, ep.podcast.title)),
-      trAllBtn,
-      iconBtn("trash", isVideo ? "Delete Video" : "Delete Episode", () => deleteEpisode(ep, isVideo))),
+      trAllBtn),
     videoBox, transcript, followPill,
     h("div", { class: "controls" },
       scrubber, h("div", { class: "times" }, tCur, tDur),
@@ -530,6 +565,11 @@ async function playerPage(eid) {
   audio.addEventListener("pause", onPlayState);
   audio.addEventListener("loadedmetadata", onMeta);
   audio.addEventListener("timeupdate", onTime);
+  // Played to the end: marked as played (or watched) in the list.
+  const onEnded = () => {
+    if (!ep.played) api(`/api/episodes/${ep.id}/played`, { json: { played: true } }).then(() => { ep.played = true; }, () => {});
+  };
+  audio.addEventListener("ended", onEnded);
   onPlayState(); if (audio.duration) onMeta();
 
   function tick() { update(); player.raf = requestAnimationFrame(tick); }
@@ -593,6 +633,7 @@ async function playerPage(eid) {
     audio.removeEventListener("pause", onPlayState);
     audio.removeEventListener("loadedmetadata", onMeta);
     audio.removeEventListener("timeupdate", onTime);
+    audio.removeEventListener("ended", onEnded);
     trackTick(true);
     audio.removeEventListener("play", onTrackPlay);
     audio.removeEventListener("pause", onTrackPause);
@@ -634,20 +675,81 @@ async function playerPage(eid) {
   }
 }
 
+// Delete an episode's audio or video and transcript (Delete, revealed by swiping a row left).
 async function deleteEpisode(ep, isVideo) {
-  const what = isVideo ? "this video" : "this episode";
-  if (!confirm(`Delete ${what}? Its ${isVideo ? "video" : "audio"} and transcript will be removed from this computer.`)) return;
   try {
-    const { podcast_id } = await api(`/api/episodes/${ep.id}`, { method: "DELETE" });
+    await api(`/api/episodes/${ep.id}`, { method: "DELETE" });
     if (audio.dataset.eid === ep.id) { audio.pause(); audio.removeAttribute("src"); audio.load(); audio.dataset.eid = ""; }
     try { localStorage.removeItem(`pos:${ep.id}`); } catch { /* private mode */ }
     toast(isVideo ? "Video deleted" : "Episode deleted", 1600);
-    // The YouTube list disappears with its last video: go back to the library then.
-    const listLeft = await api(`/api/podcasts/${podcast_id}/episodes?limit=1`).then(() => true, () => false);
-    location.hash = listLeft ? `#/podcast/${podcast_id}` : "#/";
+    return true;
   } catch (e) {
     toast(e.message, 4000);
+    return false;
   }
+}
+
+// A list row that swipes sideways, like in Mail: past a threshold to the right it runs `start`
+// (released there); to the left it stays open on an `end` button, run with a tap.
+// Works with a finger and with a mouse drag.
+let openSwipe = null; // close() of the row left open
+document.addEventListener("pointerdown", (e) => { if (openSwipe && !openSwipe.wrap.contains(e.target)) openSwipe.close(); }, true);
+function swipeRow(row, { start, end }) {
+  const OPEN = 96, TRIGGER = 80;
+  const endBtn = h("button", { class: "swipe-btn", tabindex: "-1" }, end.label);
+  const wrap = h("div", { class: "swipe" },
+    h("div", { class: "swipe-bg swipe-start", title: start.label, html: ICON[start.icon] }),
+    h("div", { class: "swipe-bg swipe-end" }, endBtn),
+    row);
+  let x0 = null, y0 = 0, pid = 0, mode = null, dx = 0, base = 0, dragged = false;
+  const set = (x, animate) => {
+    row.style.transition = animate ? "transform .22s ease" : "none";
+    row.style.transform = x ? `translateX(${x}px)` : "";
+    wrap.dataset.dir = x > 0 ? "start" : x < 0 ? "end" : "";
+  };
+  const self = { wrap, close: () => { base = 0; set(0, true); if (openSwipe === self) openSwipe = null; } };
+  endBtn.onclick = (e) => { e.stopPropagation(); self.close(); end.run(); };
+  row.style.touchAction = "pan-y"; // vertical scrolling stays native, sideways moves come to us
+  row.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    x0 = e.clientX; y0 = e.clientY; pid = e.pointerId; mode = null; dragged = false; dx = base;
+  });
+  row.addEventListener("pointermove", (e) => {
+    if (x0 === null || e.pointerId !== pid) return;
+    const mx = e.clientX - x0, my = e.clientY - y0;
+    if (!mode) {
+      if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+      mode = Math.abs(mx) > Math.abs(my) * 1.3 ? "x" : "y";
+      if (mode === "y") { x0 = null; return; }
+      row.setPointerCapture(pid);
+    }
+    dragged = true;
+    dx = base + mx;
+    if (dx < -OPEN) dx = -OPEN + (dx + OPEN) / 3;          // resists past the button
+    if (dx > TRIGGER) dx = TRIGGER + (dx - TRIGGER) / 2;
+    wrap.classList.toggle("armed", dx >= TRIGGER);
+    set(dx);
+  });
+  const release = () => {
+    if (x0 === null) return;
+    x0 = null;
+    if (mode !== "x") return;
+    wrap.classList.remove("armed");
+    if (dx >= TRIGGER) { self.close(); start.run(); }
+    else if (dx <= -OPEN / 2) { base = -OPEN; set(-OPEN, true); openSwipe = self; }
+    else self.close();
+  };
+  row.addEventListener("pointerup", release);
+  row.addEventListener("pointercancel", () => { x0 = null; if (mode === "x") self.close(); });
+  // A drag is not a tap; a tap on an open row closes it instead of opening the episode.
+  wrap.addEventListener("click", (e) => {
+    if (e.target.closest(".swipe-btn")) return;
+    if (dragged) dragged = false;
+    else if (base) self.close();
+    else return;
+    e.stopPropagation(); e.preventDefault();
+  }, true);
+  return wrap;
 }
 
 // On-demand translation of one line (Settings → Translation). Tap again to hide it.
@@ -1297,15 +1399,17 @@ function transcriptionSettings(prefs) {
 const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
 
 function ytRow(item) {
-  const add = item.kind === "channel" ? null : h("button", { class: "yt-add", dataset: { state: item.added ? "added" : "" },
+  const link = item.kind === "channel" ? `https://www.youtube.com/channel/${item.id}` : item.url;
+  const add = h("button", { class: "yt-add", dataset: { state: item.added ? "added" : "" },
     onclick: async (e) => {
       e.stopPropagation();
       if (item.added) return;
       add.disabled = true; add.textContent = "…";
       try {
-        await api("/api/podcasts", { json: { link: item.url } });
+        await api("/api/podcasts", { json: { link } });
         item.added = true; add.dataset.state = "added"; add.textContent = "Added";
-        toast(item.kind === "video" ? "Video added to the YouTube list" : `${item.kind === "podcast" ? "Podcast" : "Playlist"} added to the library`, 1800);
+        toast(item.kind === "video" ? "Video added to the YouTube list"
+          : `${{ podcast: "Podcast", playlist: "Playlist", channel: "Channel" }[item.kind]} added to the library`, 1800);
       } catch (err) { toast(err.message, 4000); add.textContent = "Add"; }
       add.disabled = false;
     } }, item.added ? "Added" : "Add");
@@ -1372,7 +1476,9 @@ async function ytChannelPage(channelId) {
   const load = () => ytFill(results, async () => {
     const d = await api(`/api/yt/channel/${encodeURIComponent(channelId)}?tab=${tab}`);
     document.title = d.title;
-    head.replaceChildren(d.thumb ? h("img", { class: "yt-avatar", src: d.thumb, alt: "" }) : h("div", { class: "yt-avatar" }), h("div", { class: "yt-channel-name" }, d.title));
+    head.replaceChildren(d.thumb ? h("img", { class: "yt-avatar", src: d.thumb, alt: "" }) : h("div", { class: "yt-avatar" }),
+      h("div", { class: "yt-channel-name" }, d.title),
+      ytRow({ kind: "channel", id: channelId, added: d.added }).querySelector(".yt-add"));
     return d.items;
   });
   const tabs = ytTabs([["playlists", "Playlists"], ["videos", "Videos"]], tab, (id) => { tab = id; store.set("ytChannelTab", id); load(); });

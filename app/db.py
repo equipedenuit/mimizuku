@@ -91,6 +91,17 @@ def init():
         # Word timings of favorite lines (JSON [[seconds into the clip, word], ...]), for highlighting.
         if "words" not in {r["name"] for r in conn.execute("PRAGMA table_info(favorites)")}:
             conn.execute("ALTER TABLE favorites ADD COLUMN words TEXT")
+        # The YouTube channel of each video, and whether an episode was played to the end
+        # (or marked as played by hand).
+        if "channel" not in cols:
+            conn.execute("ALTER TABLE episodes ADD COLUMN channel TEXT")
+            # Videos added before: the channel is the first line of their description.
+            for r in conn.execute("SELECT id, description FROM episodes WHERE audio_url LIKE 'https://www.youtube.com/%'").fetchall():
+                ch = (r["description"] or "").split("\n", 1)[0].strip()
+                if ch:
+                    conn.execute("UPDATE episodes SET channel=? WHERE id=?", (ch, r["id"]))
+        if "played" not in cols:
+            conn.execute("ALTER TABLE episodes ADD COLUMN played INTEGER NOT NULL DEFAULT 0")
 
 
 # Default note format: Lapis (https://github.com/donkuri/lapis). Values are templates using

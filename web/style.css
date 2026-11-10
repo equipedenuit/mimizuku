@@ -813,3 +813,18 @@ summary.own-marker::marker { content: ""; }
 #sheet-backdrop:not([hidden]) { animation: backdrop-in .2s ease-out; }
 @keyframes backdrop-in { from { opacity: 0; } }
 .tap-flash { opacity: .22; }
+
+/* ---------- episode rows: channel, played, swipe actions ---------- */
+.episode .ep-meta.has-channel span:first-child { color: var(--fg-2); }
+.episode.played .ep-title { color: var(--fg-2); font-weight: 500; }
+.swipe { position: relative; overflow: hidden; transition: height .25s ease, opacity .2s; }
+.swipe.removing { height: 0 !important; opacity: 0; }
+.swipe > .episode { position: relative; z-index: 1; background: var(--bg); user-select: none; -webkit-user-select: none; }
+.swipe-bg { position: absolute; inset: 0 0 1px; display: none; align-items: center; font-size: 15px; font-weight: 600; }
+.swipe[data-dir="start"] .swipe-start, .swipe[data-dir="end"] .swipe-end { display: flex; }
+.swipe-start svg { width: 26px; height: 26px; }
+.swipe-start { padding-left: 26px; background: var(--container); color: var(--on-container); transition: background .15s, color .15s; }
+.swipe.armed .swipe-start { background: var(--accent); color: var(--on-accent); }
+.swipe-end { justify-content: flex-end; background: #b3261e; } /* white text stays readable in dark mode too */
+.swipe-btn { width: 96px; height: 100%; color: #fff; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .swipe { transition: none; } }

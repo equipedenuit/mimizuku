@@ -76,6 +76,8 @@ def refresh(feed_url):
     """Fetch the feed, upsert the podcast and its episodes. Returns the podcast id."""
     if feed_url.startswith(PLAYLIST_PREFIX):
         return add_youtube_playlist(feed_url[len(PLAYLIST_PREFIX):])
+    if feed_url.startswith(CHANNEL_PREFIX):
+        return add_youtube_channel(feed_url[len(CHANNEL_PREFIX):])
     root = ET.fromstring(_get(feed_url))
     ch = root.find("channel")
     if ch is None:
@@ -128,6 +130,8 @@ def is_youtube(url):
 # Original-language titles: without this, YouTube may send titles auto-translated to English.
 YDL_OPTS = {"quiet": True, "no_warnings": True, "extractor_args": {"youtube": {"lang": ["ja"]}}}
 PLAYLIST_PREFIX = "youtube:playlist:"
+CHANNEL_PREFIX = "youtube:channel:"
+_YT_CHANNEL = re.compile(r"youtube\.com/(@[^/?#&]+|channel/UC[\w-]+|c/[^/?#&]+|user/[^/?#&]+)")
 PLAYLIST_MAX = 500  # videos read from one playlist
 _YT_LIST = re.compile(r"[?&]list=([\w-]+)")
 
@@ -140,6 +144,15 @@ def youtube_playlist_id(link):
     return m.group(1) if m and "/playlist" in link else None
 
 
+def youtube_channel_path(link):
+    """Path of a channel page link (youtube.com/@name, /channel/UC…, /c/…, /user/…), or None."""
+    link = link.strip()
+    if youtube_id(link) or youtube_playlist_id(link):
+        return None
+    m = _YT_CHANNEL.search(link)
+    return m.group(1) if m else None
+
+
 def _youtube_list(conn, feed_url, title, author, image):
     conn.execute(
         "INSERT INTO podcasts(feed_url, title, author, image, description, refreshed_at) VALUES (?,?,?,?,?,?) "
@@ -148,13 +161,13 @@ def _youtube_list(conn, feed_url, title, author, image):
     return conn.execute("SELECT id FROM podcasts WHERE feed_url=?", (feed_url,)).fetchone()["id"]
 
 
-def _add_video_row(conn, pid, feed_url, vid, title, description, thumb, pub, duration):
+def _add_video_row(conn, pid, feed_url, vid, title, description, thumb, pub, duration, channel=None):
     """Add a video as an episode, not transcribed yet (Transcribe downloads it). Returns its id."""
     eid = hashlib.sha1(f"{feed_url}\n{vid}".encode()).hexdigest()[:16]
     conn.execute(
-        "INSERT INTO episodes(id, podcast_id, guid, title, description, image, pub_date, duration, audio_url) "
-        "VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
-        (eid, pid, vid, title or vid, description, thumb, pub, duration, youtube_url(vid)))
+        "INSERT INTO episodes(id, podcast_id, guid, title, description, image, pub_date, duration, audio_url, channel) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
+        (eid, pid, vid, title or vid, description, thumb, pub, duration, youtube_url(vid), channel or None))
     return eid
 
 
@@ -174,7 +187,7 @@ def add_youtube_video(link):
         pid = _youtube_list(conn, YOUTUBE_FEED, "YouTube", "Videos you added", thumb)
         eid = _add_video_row(conn, pid, YOUTUBE_FEED, vid, info.get("title"),
                              f"{info.get('channel') or info.get('uploader') or ''}\n\n{info.get('description') or ''}".strip(),
-                             thumb, pub, info.get("duration"))
+                             thumb, pub, info.get("duration"), info.get("channel") or info.get("uploader"))
     return pid, eid
 
 
@@ -198,7 +211,34 @@ def add_youtube_playlist(list_id):
                             info.get("channel") or info.get("uploader") or "", image)
         for i, e in enumerate(entries):
             _add_video_row(conn, pid, feed_url, e["id"], e.get("title"), e.get("channel") or "",
-                           f"https://i.ytimg.com/vi/{e['id']}/hqdefault.jpg", base - i, e.get("duration"))
+                           f"https://i.ytimg.com/vi/{e['id']}/hqdefault.jpg", base - i, e.get("duration"), e.get("channel"))
+    return pid
+
+
+def add_youtube_channel(ref):
+    """Add (or refresh) a whole YouTube channel as its own list, newest video first. `ref` is a
+    channel ID (UC…) or a channel page path (@name, c/name…). Returns its id."""
+    import yt_dlp
+
+    path = f"channel/{ref}" if ref.startswith("UC") else ref
+    with yt_dlp.YoutubeDL({**YDL_OPTS, "extract_flat": "in_playlist", "playlistend": PLAYLIST_MAX}) as ydl:
+        info = ydl.extract_info(f"https://www.youtube.com/{path}/videos", download=False)
+    entries = [e for e in (info.get("entries") or []) if e and e.get("id")]
+    channel_id = info.get("channel_id") or info.get("id")
+    if not entries or not channel_id:
+        raise ValueError("This channel has no videos.")
+    name = info.get("channel") or info.get("uploader") or "YouTube channel"
+    thumbs = {t.get("id"): t["url"] for t in info.get("thumbnails") or [] if t.get("url")}
+    image = thumbs.get("avatar_uncropped") or f"https://i.ytimg.com/vi/{entries[0]['id']}/hqdefault.jpg"
+    feed_url = CHANNEL_PREFIX + channel_id
+    # Flat channel entries have no dates either: newest first, and videos already listed keep
+    # their place, so new uploads come out on top after a refresh.
+    base = time.time()
+    with connect() as conn:
+        pid = _youtube_list(conn, feed_url, name, "YouTube channel", image)
+        for i, e in enumerate(entries):
+            _add_video_row(conn, pid, feed_url, e["id"], e.get("title"), name,
+                           f"https://i.ytimg.com/vi/{e['id']}/hqdefault.jpg", base - i, e.get("duration"), name)
     return pid
 
 

@@ -6,7 +6,7 @@ import time
 import urllib.parse
 
 from .db import connect
-from .feeds import PLAYLIST_PREFIX, YDL_OPTS
+from .feeds import CHANNEL_PREFIX, PLAYLIST_PREFIX, YDL_OPTS
 
 SEARCH_FILTER = {"videos": "EgIQAQ%3D%3D", "playlists": "EgIQAw%3D%3D", "channels": "EgIQAg%3D%3D"}
 PAGE = 30
@@ -51,8 +51,11 @@ def _mark_added(items):
             "SELECT e.guid FROM episodes e JOIN podcasts p ON p.id = e.podcast_id WHERE p.feed_url LIKE 'youtube:%' AND e.deleted = 0")}
         lists = {r["feed_url"][len(PLAYLIST_PREFIX):] for r in conn.execute(
             "SELECT feed_url FROM podcasts WHERE feed_url LIKE ?", (PLAYLIST_PREFIX + "%",))}
+        channels = {r["feed_url"][len(CHANNEL_PREFIX):] for r in conn.execute(
+            "SELECT feed_url FROM podcasts WHERE feed_url LIKE ?", (CHANNEL_PREFIX + "%",))}
     for it in items:
-        it["added"] = (it["kind"] == "video" and it["id"] in videos) or (it["kind"] == "playlist" and it["id"] in lists)
+        it["added"] = ((it["kind"] == "video" and it["id"] in videos) or (it["kind"] == "playlist" and it["id"] in lists)
+                       or (it["kind"] == "channel" and it["id"] in channels))
     return items
 
 
@@ -71,4 +74,6 @@ def channel(channel_id, tab):
     title = info.get("channel") or info.get("uploader") or info.get("title") or ""
     # Inside a channel page, yt-dlp's per-entry "channel" is not the channel's name: use the page's.
     items = [_item(e, title) for e in (info.get("entries") or []) if e and e.get("id")]
-    return {"title": title, "thumb": _thumb(info), "items": _mark_added(items)}
+    with connect() as conn:
+        added = conn.execute("SELECT 1 FROM podcasts WHERE feed_url=?", (CHANNEL_PREFIX + channel_id,)).fetchone() is not None
+    return {"title": title, "thumb": _thumb(info), "items": _mark_added(items), "added": added}

@@ -93,6 +93,8 @@ async def add_podcast(request: Request):
     try:
         if (list_id := feeds.youtube_playlist_id(link)):
             return {"id": feeds.add_youtube_playlist(list_id)}
+        if (path := feeds.youtube_channel_path(link)):
+            return {"id": feeds.add_youtube_channel(path.removeprefix("channel/"))}
         if feeds.youtube_id(link):
             # Added to the list only: Transcribe downloads and transcribes it when wanted.
             pid, eid = feeds.add_youtube_video(link)
@@ -124,7 +126,7 @@ def delete_podcast(pid: int):
     return {"ok": True}
 
 
-EPISODE_COLS = "id, podcast_id, title, image, pub_date, duration, status, progress, error"
+EPISODE_COLS = "id, podcast_id, title, image, pub_date, duration, status, progress, error, channel, played"
 
 
 def _delete_episode_files(eid):
@@ -153,6 +155,15 @@ def delete_episode(eid: str):
             conn.execute("UPDATE episodes SET deleted=1, status='new', progress=0, error=NULL WHERE id=?", (eid,))
     _delete_episode_files(eid)
     return {"ok": True, "podcast_id": e["podcast_id"]}
+
+
+@app.post("/api/episodes/{eid}/played")
+async def set_played(eid: str, request: Request):
+    played = bool((await request.json()).get("played", True))
+    with connect() as conn:
+        if not conn.execute("UPDATE episodes SET played=? WHERE id=?", (int(played), eid)).rowcount:
+            raise HTTPException(404)
+    return {"played": played}
 
 
 @app.get("/api/podcasts/{pid}/episodes")

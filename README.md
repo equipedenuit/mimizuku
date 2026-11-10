@@ -19,7 +19,7 @@ Mimizuku runs on your own computer, and your phone or any web browser becomes th
 
 <p align="center"><img src="docs/screenshots/desktop.jpg" alt="The player on a computer, with the video next to the transcript" width="100%"></p>
 
-- **Podcasts and YouTube in one library.** Add a show with its Spotify, Apple Podcasts, or RSS link, or paste a YouTube video or playlist. New episodes appear on their own.
+- **Podcasts and YouTube in one library.** Add a show with its Spotify, Apple Podcasts, or RSS link, or paste a YouTube video, playlist, or channel. New episodes appear on their own. Swipe an episode right to mark it as played, or left to delete it; episodes played to the end are marked automatically.
 - **Built-in search.** The **Search** tab finds podcasts in the Apple Podcasts directory, as well as YouTube videos, playlists, and channels.
 - **Transcripts in seconds.** One button transcribes an episode, with the engine of your choice in **Settings**.
 - **A player made for reading.** The transcript scrolls with the audio and lights up each word as it is spoken. Loop a line until it clicks, move from line to line, and slow the speed down when needed.
