@@ -1,5 +1,6 @@
 """HTTP server for the iPhone web app. Light: the GPU is only used by the worker it spawns."""
 import fcntl
+import gzip
 import json
 import logging
 import mimetypes
@@ -23,6 +24,50 @@ WEB = ROOT / "web"
 FEED_REFRESH_S = 6 * 3600
 
 app = FastAPI(title="Podcast Reader")
+
+
+class TextGzip:
+    """Gzips JSON and text answers (a dictionary lookup can weigh 200 KB, 15 KB once compressed).
+    Media, images and range requests pass through untouched, so seeking keeps working."""
+    TYPES = ("application/json", "application/manifest+json", "text/html", "text/css", "text/javascript", "text/plain")
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or b"gzip" not in dict(scope["headers"]).get(b"accept-encoding", b""):
+            return await self.app(scope, receive, send)
+        start, chunks, passthrough = None, [], False
+
+        async def wrapped(msg):
+            nonlocal start, passthrough
+            if msg["type"] == "http.response.start":
+                headers = {k.lower(): v for k, v in msg.get("headers", [])}
+                ctype = headers.get(b"content-type", b"").split(b";")[0].decode()
+                if msg["status"] == 200 and ctype in self.TYPES and b"content-encoding" not in headers:
+                    start = msg
+                else:
+                    passthrough = True
+                    await send(msg)
+                return
+            if passthrough or start is None or msg["type"] != "http.response.body":
+                return await send(msg)
+            chunks.append(msg.get("body", b""))
+            if msg.get("more_body"):
+                return
+            body = b"".join(chunks)
+            headers = [(k, v) for k, v in start.get("headers", []) if k.lower() != b"content-length"]
+            if len(body) > 1024:
+                body = gzip.compress(body, 5)
+                headers += [(b"content-encoding", b"gzip"), (b"vary", b"Accept-Encoding")]
+            headers.append((b"content-length", str(len(body)).encode()))
+            await send({**start, "headers": headers})
+            await send({"type": "http.response.body", "body": body})
+
+        await self.app(scope, receive, wrapped)
+
+
+app.add_middleware(TextGzip)
 app.mount("/static", StaticFiles(directory=WEB), name="static")
 
 
@@ -45,6 +90,21 @@ def startup():
 @app.get("/")
 def index():
     return FileResponse(WEB / "index.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/sw.js")
+def service_worker():
+    return FileResponse(WEB / "sw.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
+@app.middleware("http")
+async def static_cache(request, call_next):
+    # Files loaded with ?v=N change name at each release, so phones may keep them for good.
+    response = await call_next(request)
+    if request.url.path.startswith("/static/") and response.status_code == 200:
+        versioned = "v" in request.query_params
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable" if versioned else "public, max-age=86400"
+    return response
 
 
 @app.get("/manifest.webmanifest")

@@ -196,11 +196,20 @@ async function route() {
   }
 }
 window.addEventListener("hashchange", route);
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 
 // ---------------------------------------------------------------- library
 async function libraryPage() {
   document.title = "Mimizuku";
-  const podcasts = await api("/api/podcasts");
+  // Shown at once from the last visit, then refreshed: the phone may take a while to reach the PC.
+  const cached = store.get("libCache", null);
+  const fresh = api("/api/podcasts").then((p) => { store.set("libCache", p); return p; });
+  const podcasts = cached || await fresh;
+  if (cached) {
+    fresh.then((p) => {
+      if (JSON.stringify(p) !== JSON.stringify(cached) && view.contains(grid)) route();
+    }).catch(() => {});
+  }
   const input = h("input", { class: "field", type: "url", placeholder: "Paste a podcast, video, playlist, or channel link", autocomplete: "off" });
   const addBtn = h("button", { class: "btn", type: "submit" }, "Add");
   const form = h("form", {
@@ -347,7 +356,26 @@ async function podcastPage(pid) {
   };
   more.onclick = load;
 
-  const data = await load();
+  // The first episodes are shown at once from the last visit, then refreshed.
+  const cacheKey = `epCache:${pid}`;
+  const cached = store.get(cacheKey, null);
+  const fresh = load().then((d) => {
+    store.set(cacheKey, d);
+    if (cached) {
+      // Put the rows in the new order and drop the ones that are gone.
+      const ids = new Set(d.episodes.map((e) => e.id));
+      for (const [id, row] of rows) if (!ids.has(id)) { row.remove(); rows.delete(id); }
+      list.replaceChildren(...d.episodes.map((e) => rows.get(e.id)));
+    }
+    return d;
+  });
+  if (cached) {
+    podcast = cached.podcast;
+    isPlaylist = /^youtube:(playlist|channel):/.test(podcast.feed_url || "");
+    cached.episodes.forEach(renderRow);
+    fresh.then((d) => { if (d.episodes.some((e) => ["queued", "downloading", "transcribing"].includes(e.status))) schedulePoll(); }).catch(() => {});
+  }
+  const data = cached || await fresh;
   const p = data.podcast;
   document.title = p.title;
   view.append(
@@ -605,12 +633,15 @@ async function playerPage(eid) {
       return { ...s, i, words, text };
     });
     transcript.replaceChildren(...player.segs.map((s) => {
-      const textEl = h("span", { class: "seg-text" }, s.words.map((w) => h("span", { class: "w" }, w.word)));
-      const trBtn = h("button", { class: "seg-tr-btn", "aria-label": "Translate Line", title: "Translate Line", html: ICON.translate,
+      // Plain text until the line is played: one span per word on 1,500 lines is too heavy for Android phones.
+      const textEl = h("span", { class: "seg-text" }, s.text);
+      const trBtn = h("button", { class: "seg-tr-btn", "aria-label": "Translate Line", title: "Translate Line",
         onclick: () => toggleTranslation(ep.id, s, trBtn) });
+      trBtn.append(iconNode("translate"));
       s.trBtn = trBtn;
-      s.favBtn = h("button", { class: "seg-tr-btn seg-fav-btn", "aria-label": "Add to Favorites", title: "Add to Favorites", html: ICON.star,
+      s.favBtn = h("button", { class: "seg-tr-btn seg-fav-btn", "aria-label": "Add to Favorites", title: "Add to Favorites",
         onclick: () => toggleFavorite(ep.id, s) });
+      s.favBtn.append(iconNode("star"));
       const el = h("div", { class: "seg", dataset: { i: s.i } },
         h("div", { class: "seg-head" },
           h("button", { class: "seg-time", onclick: () => { audio.currentTime = s.start; if (player.loop) player.loopIdx = s.i; player.follow = true; followPill.hidden = true; audio.play(); } }, fmtTime(s.start)),
@@ -675,20 +706,23 @@ async function playerPage(eid) {
     }
     if (i !== player.active || force) {
       player.segs[player.active]?.el.classList.remove("active");
-      player.segs[player.active]?.el.querySelectorAll(".spoken").forEach((w) => w.classList.remove("spoken"));
+      const prev = player.segs[player.active];
+      if (prev) { prev.el.querySelectorAll(".spoken").forEach((w) => w.classList.remove("spoken")); prev.spoken = 0; }
       player.active = i;
       if (i >= 0) { player.segs[i].el.classList.add("active"); scrollToActive(force); }
     }
     const s = player.segs[i];
     if (s) {
-      const ws = s.textEl.children;
-      let last = null;
-      for (let k = 0; k < s.words.length; k++) {
-        const on = s.words[k].start <= t;
-        ws[k].classList.toggle("spoken", on);
-        if (on) last = ws[k];
+      if (!s.split) { s.textEl.replaceChildren(...s.words.map((w) => h("span", { class: "w" }, w.word))); s.split = true; }
+      // Only touch the page when another word starts: this runs on every frame.
+      let n = 0;
+      while (n < s.words.length && s.words[n].start <= t) n++;
+      if (n !== s.spoken || force) {
+        const ws = s.textEl.children;
+        for (let k = 0; k < ws.length; k++) ws[k].classList.toggle("spoken", k < n);
+        s.spoken = n;
+        followSpoken(s, n ? ws[n - 1] : null);
       }
-      followSpoken(s, last);
     }
   }
 }
@@ -834,7 +868,7 @@ async function showAllTranslations(eid, btn) {
 // Star a line: the server keeps its text, context and its own audio clip (see app/favorites.py).
 function setFavorite(seg, id) {
   seg.favId = id;
-  seg.favBtn.innerHTML = id ? ICON.starFill : ICON.star;
+  seg.favBtn.replaceChildren(iconNode(id ? "starFill" : "star"));
   seg.favBtn.classList.toggle("on", Boolean(id));
   setLabel(seg.favBtn, id ? "Remove from Favorites" : "Add to Favorites");
 }
@@ -1123,6 +1157,13 @@ function normalizeSizes(root) {
 // Each dictionary's badge colour is given by the server once and never changes (like Hachidori).
 function dictColor(name) {
   return dicts.byTitle?.get(name)?.color || "#6e6a62";
+}
+
+// A copy of a parsed icon: much cheaper than parsing its markup again for each of 1,500 lines.
+const iconCache = {};
+function iconNode(name) {
+  if (!iconCache[name]) { const t = document.createElement("template"); t.innerHTML = ICON[name]; iconCache[name] = t.content.firstChild; }
+  return iconCache[name].cloneNode(true);
 }
 
 const KNOWN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/></svg>';

@@ -3,6 +3,8 @@
 Small things that are easy to get wrong when changing the app.
 
 - **Bump the cache version.** CSS and JS files are loaded as `style.css?v=N` and `app.js?v=N` in `web/index.html`. Increase `N` after every change, otherwise phones keep the old file.
+- **The app opens from a cache.** `web/sw.js` (a service worker) serves the page, scripts, styles and icons at once and refreshes them in the background, so a change shows on the second launch. The library and the first episodes of each list are also kept in `localStorage` (`libCache`, `epCache:<id>`) and refreshed after they are shown. This matters on Android, where Tailscale can take a few seconds to reach the PC.
+- **Long transcripts are kept light**: a line is split into word spans only once it is played, and icons are copied with `iconNode` instead of parsed again for each line.
 - **Restart after Python changes:** `systemctl --user restart mimizuku` (or stop and start `./run-server.sh`).
 - **iPhone home-screen apps only read the name, icon and status-bar style when they are added.** To see a change to those, delete the icon and add it again from Safari.
 - **The page itself never scrolls; `#view` does.** If the whole page scrolls, some browsers (DuckDuckGo) shrink their toolbar and the page slides under the clock.
