@@ -64,9 +64,12 @@ a { color: var(--accent); }
 .topbar {
   position: sticky; top: 0; z-index: 5;
   display: flex; align-items: center; gap: 8px;
-  /* When drawn under the iOS status bar, keep the title clear of Safari's blurred edge band. */
-  padding: max(10px, calc(var(--safe-top) + 26px)) 16px 10px;
+  padding: calc(var(--safe-top) + 10px) 16px 10px;
   background: var(--bg);
+}
+/* iOS only: keep the title clear of Safari's blurred band under the status bar. */
+@supports (-webkit-touch-callout: none) {
+  .topbar { padding-top: max(10px, calc(var(--safe-top) + 26px)); }
 }
 .topbar-actions { display: flex; gap: 2px; flex: none; }
 .topbar h1 { flex: 1; margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
