@@ -5,3 +5,8 @@ __pycache__/
 *.pyc
 # Icon explorations (third-party artwork under mixed licenses).
 web/icons/proposals/
+
+# Android app: builds, the address of your own server, and your own icons.
+android/build/
+android/server-url
+android/personal/

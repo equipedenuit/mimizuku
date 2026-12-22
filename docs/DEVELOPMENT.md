@@ -3,6 +3,10 @@
 Small things that are easy to get wrong when changing the app.
 
 - **Bump the cache version.** CSS and JS files are loaded as `style.css?v=N` and `app.js?v=N` in `web/index.html`. Increase `N` after every change, otherwise phones keep the old file.
+- **The Android app is optional** (`android/`). The web app, added to the home screen from the browser, stays the main way to use Mimizuku on every phone, so each feature must work there first. The Android app is a small WebView shell around the same page, so a change in `web/` needs no new APK. It exists because Chrome gives installed web apps fixed bar colors. `web/app.js` (“Android app”) talks to it: margins of the system bars, back gesture, media notification. Put the server address in `android/server-url`, run `android/build.sh`, and open `/mimizuku.apk` on the phone. It needs a JDK in `~/Android/jdk` and the SDK in `~/Android/Sdk` (platform 36, build tools 36.0.0). Each build is numbered from the commit count. Files in `android/personal/res/` replace or add to `android/res/` and stay out of the repository.
+- **Keep `~/.local/share/mimizuku/`**: it holds the signing key. Without it, an update cannot be installed over the current app.
+- **Listening positions** are kept on the device and on the server (`positions` table); the latest one is used.
+- **The web app is full screen on Android** (`display` in the manifest). In `standalone`, Android fills the gesture bar with the one color of the manifest, which cannot follow the light and dark modes. The installed app reads the manifest at installation: after a change, increase `?v=N` on its link in `web/index.html` and install the app again. The strip around the camera keeps a color that Android takes from the wallpaper. Only `requestFullscreen` lets the page draw there, but Chrome then shows a message over the player controls each time, so it is not used.
 - **The app opens from a cache.** `web/sw.js` (a service worker) serves the page, scripts, styles and icons at once and refreshes them in the background, so a change shows on the second launch. The library and the first episodes of each list are also kept in `localStorage` (`libCache`, `epCache:<id>`) and refreshed after they are shown. This matters on Android, where Tailscale can take a few seconds to reach the PC.
 - **Pages check that they are still wanted.** After waiting for the server, a page compares `run` with `routeRun` (and a lookup with `sheet.run`) and stops if the user has moved on. Do the same in a new page, or it appears under the next one.
 - **Never block the event loop.** In an `async def` endpoint, slow work (translation, Anki, ffmpeg, yt-dlp) goes through `run_in_threadpool`. Otherwise the whole app waits for it.
@@ -43,6 +47,7 @@ Small things that are easy to get wrong when changing the app.
 | `app/stats.py` | Immersion tracker: listening time (`activity`), lookups and cards; `period()` serves one week, month, or year with its bars for the statistics screen. |
 | `app/mikan.py` | Imports YouTube watch time from the Mikan browser extension (minimal LevelDB reader). |
 | `web/` | The phone app (plain HTML, CSS and JavaScript, no build step). `glossary.css` renders Yomitan structured content. |
+| `android/` | The optional Android app: `MainActivity` (page, bars, back gesture), `MediaService` (lock screen and headphone controls), and `build.sh` (no Gradle). |
 | `deploy/mimizuku.service` | systemd user unit that starts the server at boot. |
 
 - **Preview instance**: `MIMIZUKU_PREVIEW=1` starts a server without the Anki queue and feed refresh, so a second copy of the app (another branch on another port) can share the data safely.

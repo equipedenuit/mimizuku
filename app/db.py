@@ -35,6 +35,10 @@ CREATE TABLE IF NOT EXISTS activity (
     seconds REAL NOT NULL DEFAULT 0,
     PRIMARY KEY (day, episode_id)
 );
+CREATE TABLE IF NOT EXISTS positions (
+    episode_id TEXT PRIMARY KEY,       -- where listening stopped, shared by every device
+    seconds REAL NOT NULL, updated_at REAL NOT NULL  -- milliseconds, from the device
+);
 CREATE TABLE IF NOT EXISTS lookups (
     ts REAL NOT NULL, day TEXT NOT NULL, word TEXT NOT NULL
 );

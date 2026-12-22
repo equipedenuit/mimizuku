@@ -31,6 +31,46 @@ async function api(path, opts = {}) {
   return body;
 }
 
+// ---------------------------------------------------------------- Android app
+// android/ shows this page in a WebView and adds `MimizukuApp`. It calls `mimizuku` for the margins
+// of the system bars, the back gesture and the media controls (lock screen, headphones).
+const native = window.MimizukuApp || null;
+let nowPlaying = { title: "Mimizuku", artist: "", artwork: "", lines: false }; // lines: Next and Previous move by line
+window.mimizuku = {
+  insets(top, bottom) {
+    document.documentElement.style.setProperty("--safe-top", `${top}px`);
+    document.documentElement.style.setProperty("--safe-bottom", `${bottom}px`);
+  },
+  // Returns false when there is nowhere to go back to: the app then goes to the background.
+  back() {
+    if (!$("#sheet").hidden) { closeSheet(); return true; }
+    const btn = $('#view .topbar [aria-label="Back"]');
+    if (btn) { btn.click(); return true; }
+    if (location.hash && location.hash !== "#/") { location.hash = "#/"; return true; }
+    return false;
+  },
+  media(action, seconds) {
+    if (action === "play") audio.play();
+    else if (action === "pause") audio.pause();
+    else if (action === "seek") audio.currentTime = seconds;
+    else if (nowPlaying.lines) stepSentence(action === "next" ? 1 : -1);
+    else audio.currentTime = 0;
+  },
+};
+if (native) window.mimizuku.insets(...JSON.parse(native.insets()));
+// Tells the Android app what is playing, for its media notification.
+function watchMedia(el) {
+  if (!native) return el;
+  for (const type of ["play", "pause", "seeked", "ratechange", "loadedmetadata"]) {
+    el.addEventListener(type, () => {
+      if (el !== audio && !audio.paused) return; // the previous element stops while another one plays
+      native.playback(JSON.stringify({ ...nowPlaying, playing: !el.paused, position: el.currentTime || 0,
+        duration: Number.isFinite(el.duration) ? el.duration : 0, speed: el.playbackRate }));
+    });
+  }
+  return el;
+}
+
 let toastTimer;
 function toast(msg, ms = 2600) {
   const t = $("#toast");
@@ -433,7 +473,7 @@ async function podcastPage(pid) {
 // ---------------------------------------------------------------- player
 // One media element per kind: podcasts play in an <audio> (keeps playing on the lock screen),
 // YouTube videos in a <video> shown above the transcript. `audio` points to the current one.
-const audioEl = new Audio();
+const audioEl = watchMedia(new Audio());
 audioEl.preload = "metadata";
 function makeVideo() {
   const v = document.createElement("video");
@@ -441,7 +481,7 @@ function makeVideo() {
   v.playsInline = true;
   v.setAttribute("playsinline", "");
   v.addEventListener("click", () => (v.paused ? v.play() : v.pause()));
-  return v;
+  return watchMedia(v);
 }
 let videoEl = makeVideo();
 let audio = audioEl;
@@ -449,6 +489,26 @@ let audio = audioEl;
 // line that ends exactly where the next one starts doesn't hand the loop over to the next line.
 const player = { ep: null, segs: [], active: -1, follow: true, loop: false, loopIdx: -1, raf: 0, showAll: false, trRun: 0 };
 const SPEEDS = [0.75, 0.9, 1, 1.25, 1.5];
+
+// Listening positions are kept on the phone and on the computer: the latest one is used, so another
+// device (or the Android app after the web app) continues at the same place.
+const sendPositions = (positions) => fetch("/api/positions", { method: "POST", keepalive: true,
+  headers: { "Content-Type": "application/json" }, body: JSON.stringify(positions) });
+function setPosition(eid, seconds, send) {
+  const at = Date.now();
+  store.set(`pos:${eid}`, seconds); store.set(`posAt:${eid}`, at);
+  if (send) sendPositions({ [eid]: [seconds, at] }).catch(() => {});
+}
+// Positions saved before they were shared are sent once.
+function sendOldPositions() {
+  if (store.get("posShared", false)) return;
+  const old = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key.startsWith("pos:")) { const id = key.slice(4), s = store.get(key, 0); if (s > 1) old[id] = [s, store.get(`posAt:${id}`, 1)]; }
+  }
+  if (Object.keys(old).length) sendPositions(old).then((r) => { if (r.ok) store.set("posShared", true); }).catch(() => {});
+}
 
 function segIndexAt(t) {
   const s = player.segs;
@@ -480,6 +540,7 @@ async function playerPage(eid) {
   const media = isVideo ? videoEl : audioEl;
   if (isVideo) videoEl.poster = ep.image || ""; // the thumbnail until the video is downloaded
   if (media !== audio) { audio.pause(); audio = media; }
+  nowPlaying = { title: ep.title, artist: ep.podcast.title, artwork: ep.image || ep.podcast.image || "", lines: true };
 
   const transcript = h("div", { class: "transcript", lang: "ja" });
   const videoBox = isVideo ? h("div", { class: "video-box" }, videoEl) : null;
@@ -539,12 +600,19 @@ async function playerPage(eid) {
         loopBtn))));
 
   // --- audio
-  const posKey = `pos:${eid}`;
   // Only this episode's own media gives its position: never the one still loaded from before.
-  const savePos = () => { if (audio.dataset.eid === eid) store.set(posKey, audio.currentTime); };
+  // Nothing is saved before the media is loaded: its position is still 0 then.
+  let lastSend = 0;
+  const savePos = (send = false) => {
+    if (audio.dataset.eid !== eid || !audio.readyState) return;
+    if (Date.now() - lastSend > 20000) send = true;
+    if (send) lastSend = Date.now();
+    setPosition(eid, audio.currentTime, send);
+  };
   // A YouTube video can only be played once it has been downloaded to the computer.
   player.loadMedia = (available) => {
-    if (audio.dataset.eid === eid) return;
+    const newer = (ep.position_at || 0) > store.get(`posAt:${eid}`, 0); // listened to on another device since
+    if (audio.dataset.eid === eid) { if (newer && audio.paused) audio.currentTime = ep.position; return; }
     if (isVideo && !available) {
       // Unload the previous video, so its position and end don't count for this one.
       if (audio.dataset.eid) { audio.pause(); audio.removeAttribute("src"); audio.load(); audio.dataset.eid = ""; }
@@ -552,7 +620,7 @@ async function playerPage(eid) {
     }
     audio.src = `/api/episodes/${eid}/audio`;
     audio.dataset.eid = eid;
-    const saved = store.get(posKey, 0);
+    const saved = newer ? ep.position : store.get(`pos:${eid}`, 0);
     // Played to the end before: start again from the beginning.
     if (saved > 1) audio.addEventListener("loadedmetadata", () => { if (saved < audio.duration - 2) audio.currentTime = saved; }, { once: true });
   };
@@ -579,7 +647,7 @@ async function playerPage(eid) {
   const onPlayState = () => {
     playBtn.innerHTML = audio.paused ? ICON.play : ICON.pause;
     setLabel(playBtn, audio.paused ? "Play" : "Pause");
-    if (!audio.paused) tick(); else { cancelAnimationFrame(player.raf); savePos(); }
+    if (!audio.paused) tick(); else { cancelAnimationFrame(player.raf); savePos(true); }
   };
   const onMeta = () => { tDur.textContent = fmtTime(audio.duration); };
   let lastSave = 0;
@@ -685,8 +753,8 @@ async function playerPage(eid) {
   });
 
   cleanup = () => {
+    savePos(!audio.paused);
     audio.pause();
-    savePos();
     cancelAnimationFrame(player.raf);
     audio.removeEventListener("play", onPlayState);
     audio.removeEventListener("pause", onPlayState);
@@ -746,7 +814,7 @@ async function deleteEpisode(ep, isVideo) {
   try {
     await api(`/api/episodes/${ep.id}`, { method: "DELETE" });
     if (audio.dataset.eid === ep.id) { audio.pause(); audio.removeAttribute("src"); audio.load(); audio.dataset.eid = ""; }
-    try { localStorage.removeItem(`pos:${ep.id}`); } catch { /* private mode */ }
+    try { localStorage.removeItem(`pos:${ep.id}`); localStorage.removeItem(`posAt:${ep.id}`); } catch { /* private mode */ }
     toast(isVideo ? "Video deleted" : "Episode deleted", 1600);
     return true;
   } catch (e) {
@@ -1610,6 +1678,7 @@ async function favoritesPage() {
   if (run !== routeRun) return;
   if (audio !== audioEl) { audio.pause(); audio = audioEl; }
   audio.pause();
+  nowPlaying = { title: "Favorites", artist: "Mimizuku", artwork: "", lines: false };
   const list = h("div", { class: "fav-list" });
   const empty = () => h("p", { class: "empty" }, "No favorite lines yet. Star a line in the player to add it.");
   view.append(pageHeader("Favorites"), h("div", { class: "page" }, favs.length ? list : empty()));
@@ -1697,7 +1766,7 @@ async function favoritesPage() {
     const source = `${fav.episode_title} at ${fmtTime(fav.start)}`;
     const meta = fav.episode_available
       ? h("button", { class: "fav-meta fav-open", title: "Open in Episode", onclick: () => {
-          store.set(`pos:${fav.episode_id}`, Math.max(0, fav.start - 0.3));
+          setPosition(fav.episode_id, Math.max(0, fav.start - 0.3), true);
           location.hash = `#/episode/${fav.episode_id}`;
         } }, h("span", { class: "fav-open-icon", html: ICON.open }), source)
       : h("div", { class: "fav-meta" }, source);
@@ -1886,6 +1955,7 @@ const style = document.createElement("style");
 style.textContent = "::highlight(lookup) { background-color: var(--match); color: var(--accent); }";
 document.head.append(style);
 loadDictionaries().catch(() => {});
+sendOldPositions();
 route();
 // Cards made while Anki was closed are kept on the computer: say so, so they do not look lost.
 api("/api/status").then((st) => {

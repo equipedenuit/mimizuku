@@ -22,6 +22,10 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   color-scheme: light;
 }
+/* Installed on Android, the app reaches the rounded bottom edge and Android reports no margin there. */
+@media (display-mode: fullscreen) {
+  :root { --safe-bottom: max(env(safe-area-inset-bottom, 0px), 18px); }
+}
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #121212;
@@ -836,3 +840,9 @@ summary.own-marker::marker { content: ""; }
 .ep-played svg { width: 13px; height: 13px; }
 .episode.played .ep-title { color: var(--fg-3); }
 .episode .ep-meta { align-items: center; }
+
+/* Phone held sideways: the transcript gives its margins up so that the controls stay on screen. */
+@media (max-height: 500px) {
+  .player:not(.has-video) .transcript { padding-block: 8px 24px; min-height: 0; }
+  .player:not(.has-video) .controls { padding-top: 0; }
+}

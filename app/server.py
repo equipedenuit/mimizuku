@@ -106,6 +106,16 @@ def service_worker():
     return FileResponse(WEB / "sw.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
 
+@app.get("/mimizuku.apk")
+def android_app():
+    """The Android app, built by android/build.sh."""
+    path = ROOT / "android" / "build" / "mimizuku.apk"
+    if not path.exists():
+        raise HTTPException(404, "The Android app is not built on this computer.")
+    return FileResponse(path, media_type="application/vnd.android.package-archive", filename="mimizuku.apk",
+                        headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/manifest.webmanifest")
 def manifest():
     return FileResponse(WEB / "manifest.webmanifest", media_type="application/manifest+json")
@@ -192,6 +202,8 @@ EPISODE_COLS = "id, podcast_id, title, image, pub_date, duration, status, progre
 
 
 def _delete_episode_files(eid):
+    with connect() as conn:
+        conn.execute("DELETE FROM positions WHERE episode_id=?", (eid,))
     for f in [*AUDIO_DIR.glob(f"{eid}.*"), TRANSCRIPT_DIR / f"{eid}.json"]:
         f.unlink(missing_ok=True)
 
@@ -246,11 +258,24 @@ def episode(eid: str):
         if not e:
             raise HTTPException(404)
         p = conn.execute("SELECT id, title, image FROM podcasts WHERE id=?", (e["podcast_id"],)).fetchone()
+        pos = conn.execute("SELECT seconds, updated_at FROM positions WHERE episode_id=?", (eid,)).fetchone()
     e = dict(e)
     e["podcast"] = dict(p)
+    e["position"], e["position_at"] = (pos["seconds"], pos["updated_at"]) if pos else (0, 0)
     e["local_audio"] = any(not p.name.endswith(".part") for p in AUDIO_DIR.glob(f"{eid}.*"))
     e["media"] = "video" if feeds.is_youtube(e["audio_url"] or "") else "audio"
     return e
+
+
+@app.post("/api/positions")
+async def save_positions(request: Request):
+    """Body: {episode id: [seconds, time in ms], ...}. The latest one wins, whatever the device."""
+    with connect() as conn:
+        for eid, (seconds, at) in (await request.json()).items():
+            conn.execute("INSERT INTO positions(episode_id, seconds, updated_at) VALUES (?,?,?) "
+                         "ON CONFLICT(episode_id) DO UPDATE SET seconds=excluded.seconds, updated_at=excluded.updated_at "
+                         "WHERE excluded.updated_at > positions.updated_at", (str(eid), float(seconds), float(at)))
+    return {"ok": True}
 
 
 @app.get("/api/episodes/{eid}/transcript")
