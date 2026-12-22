@@ -173,7 +173,11 @@ function updateNav(page) {
 
 // ---------------------------------------------------------------- router
 let cleanup = null;
+// Increased at each navigation: a page that was still loading when the user left it must not
+// appear under the next one. Pages check it after waiting for the server.
+let routeRun = 0;
 async function route() {
+  const run = ++routeRun;
   if (cleanup) { cleanup(); cleanup = null; }
   closeSheet(true);
   const [, page, id] = location.hash.split("/");
@@ -192,6 +196,7 @@ async function route() {
     else if (page === "anki-format" && id in FORMAT_NAMES) await ankiFormatPage(id);
     else await libraryPage();
   } catch (e) {
+    if (run !== routeRun) return;
     view.replaceChildren(h("div", { class: "page" }, h("p", { class: "empty" }, `Could not load this page: ${e.message}`)));
   }
 }
@@ -200,14 +205,16 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").cat
 
 // ---------------------------------------------------------------- library
 async function libraryPage() {
+  const run = routeRun;
   document.title = "Mimizuku";
   // Shown at once from the last visit, then refreshed: the phone may take a while to reach the PC.
   const cached = store.get("libCache", null);
   const fresh = api("/api/podcasts").then((p) => { store.set("libCache", p); return p; });
   const podcasts = cached || await fresh;
+  if (run !== routeRun) return;
   if (cached) {
     fresh.then((p) => {
-      if (JSON.stringify(p) !== JSON.stringify(cached) && view.contains(grid)) route();
+      if (JSON.stringify(p) !== JSON.stringify(cached) && run === routeRun) route();
     }).catch(() => {});
   }
   const input = h("input", { class: "field", type: "url", placeholder: "Paste a podcast, video, playlist, or channel link", autocomplete: "off" });
@@ -289,6 +296,7 @@ function statusChip(ep, onTranscribe) {
 }
 
 async function podcastPage(pid) {
+  const run = routeRun;
   let offset = 0;
   const PAGE = 50;
   const list = h("div");
@@ -345,11 +353,13 @@ async function podcastPage(pid) {
     rows.set(ep.id, item);
   };
 
+  let shownData = ""; // the cached answer on screen, as text
   const load = async () => {
     const data = await api(`/api/podcasts/${pid}/episodes?offset=${offset}&limit=${PAGE}`);
     podcast = data.podcast;
     isPlaylist = /^youtube:(playlist|channel):/.test(podcast.feed_url || "");
-    data.episodes.forEach(renderRow);
+    // Nothing changed since the last visit: the rows on screen are already right.
+    if (JSON.stringify(data) !== shownData) data.episodes.forEach(renderRow);
     offset += data.episodes.length;
     more.hidden = data.episodes.length < PAGE;
     return data;
@@ -359,7 +369,9 @@ async function podcastPage(pid) {
   // The first episodes are shown at once from the last visit, then refreshed.
   const cacheKey = `epCache:${pid}`;
   const cached = store.get(cacheKey, null);
+  if (cached) shownData = JSON.stringify(cached);
   const fresh = load().then((d) => {
+    if (JSON.stringify(d) === shownData) return d;
     store.set(cacheKey, d);
     if (cached) {
       // Put the rows in the new order and drop the ones that are gone.
@@ -376,6 +388,7 @@ async function podcastPage(pid) {
     fresh.then((d) => { if (d.episodes.some((e) => ["queued", "downloading", "transcribing"].includes(e.status))) schedulePoll(); }).catch(() => {});
   }
   const data = cached || await fresh;
+  if (run !== routeRun) return;
   const p = data.podcast;
   document.title = p.title;
   view.append(
@@ -412,7 +425,7 @@ async function podcastPage(pid) {
     }
     if (active) schedulePoll();
   };
-  function schedulePoll() { if (!timer) timer = setTimeout(poll, 2500); }
+  function schedulePoll() { if (!timer && run === routeRun) timer = setTimeout(poll, 2500); }
   if (data.episodes.some((e) => ["queued", "downloading", "transcribing"].includes(e.status))) schedulePoll();
   cleanup = () => clearTimeout(timer);
 }
@@ -448,7 +461,9 @@ function segIndexAt(t) {
 }
 
 async function playerPage(eid) {
+  const run = routeRun;
   const ep = await api(`/api/episodes/${eid}`);
+  if (run !== routeRun) return;
   player.ep = ep;
   player.segs = [];
   player.active = -1;
@@ -627,6 +642,7 @@ async function playerPage(eid) {
 
   // --- transcript
   const renderTranscript = (data) => {
+    if (run !== routeRun) return;
     player.segs = data.segments.map((s, i) => {
       const words = s.words?.length ? s.words : [{ start: s.start, end: s.end, word: s.text }];
       const text = words.map((w) => w.word).join("");
@@ -668,12 +684,6 @@ async function playerPage(eid) {
     openLookup({ text: s.text.slice(offset), seg: s, offset });
   });
 
-  if (ep.status === "done") {
-    renderTranscript(await api(`/api/episodes/${eid}/transcript`));
-  } else {
-    await showTranscribePrompt(ep, transcript, renderTranscript);
-  }
-
   cleanup = () => {
     audio.pause();
     savePos();
@@ -694,6 +704,10 @@ async function playerPage(eid) {
     document.body.classList.remove("in-player");
     CSS.highlights?.delete("lookup");
   };
+
+  // Last, once `cleanup` is set: the user may leave while the transcript is loading.
+  if (ep.status === "done") renderTranscript(await loadTranscript(ep));
+  else await showTranscribePrompt(ep, transcript, renderTranscript);
 
   function update(force = false) {
     if (!player.segs.length) return;
@@ -926,6 +940,9 @@ function stepSentence(dir) {
   $(".follow-pill") && ($(".follow-pill").hidden = true);
 }
 
+// The address changes with each transcription, so the phone can keep the file.
+const loadTranscript = (ep) => api(`/api/episodes/${ep.id}/transcript?v=${ep.transcribed_at || ""}`);
+
 async function showTranscribePrompt(ep, box, onDone) {
   const body = h("div", { class: "transcript-empty" });
   box.replaceChildren(body);
@@ -944,8 +961,9 @@ async function showTranscribePrompt(ep, box, onDone) {
   };
   const poll = async () => {
     const e = await api(`/api/episodes/${ep.id}`);
+    if (!box.isConnected) return; // the user left the page
     player.loadMedia?.(e.local_audio);
-    if (e.status === "done") { onDone(await api(`/api/episodes/${ep.id}/transcript`)); return; }
+    if (e.status === "done") { onDone(await loadTranscript(e)); return; }
     render(e);
     if (["queued", "downloading", "transcribing"].includes(e.status)) player.pollTimer = setTimeout(poll, 2000);
   };
@@ -1017,22 +1035,29 @@ function highlightMatch(seg, offset, length) {
 }
 
 // ---------------------------------------------------------------- dictionary sheet
-const sheet = { stack: [], wasPlaying: false, ctx: null };
+// `run` changes with each lookup and when the sheet closes, so a late answer is ignored.
+const sheet = { stack: [], wasPlaying: false, ctx: null, run: 0 };
+
+// Never rejects: a failed lookup is shown in the sheet.
+const fetchLookup = (text) => api(`/api/lookup?q=${encodeURIComponent(text)}`).catch((e) => ({ error: e.message }));
 
 async function openLookup({ text, seg, offset }) {
   // Instant feedback: the tapped character lights up and the sheet opens with a placeholder
   // right away; the match then grows to the whole word once the lookup answers.
   highlightMatch(seg, offset, 1);
+  const run = ++sheet.run;
+  const pending = fetchLookup(text); // starts now, during the pulse
   // Let the pulse show for a moment before the sheet slides over the transcript.
   if (flashChar(seg.textEl, offset) && $("#sheet").hidden) await new Promise((r) => setTimeout(r, 140));
-  if (!dicts.loaded) await loadDictionaries();
+  if (!dicts.loaded) await loadDictionaries().catch(() => {}); // only colours and styles are missing then
+  if (run !== sheet.run) return; // another word was tapped, or the page was left
   if (!sheet.stack.length) {
     sheet.wasPlaying = !audio.paused;
     audio.pause();
   }
   sheet.ctx = { seg, offset };
   sheet.stack = [text];
-  await renderLookup();
+  await renderLookup(pending);
 }
 
 async function lookupHistoryPush(query) {
@@ -1074,7 +1099,8 @@ $("#sheet-body").addEventListener("click", (e) => {
   if (text) lookupHistoryPush(text);
 });
 
-async function renderLookup() {
+async function renderLookup(pending = null) {
+  const run = ++sheet.run;
   const query = sheet.stack[sheet.stack.length - 1];
   const bodyEl = $("#sheet-body");
   // The sheet opens once the definitions are there, so it never flashes up empty. Only a slow
@@ -1084,15 +1110,17 @@ async function renderLookup() {
     $("#sheet-backdrop").hidden = false;
   };
   const slow = setTimeout(() => { bodyEl.replaceChildren(h("div", { class: "lookup-wait", "aria-label": "Looking up" }, h("span"), h("span"), h("span"))); open(); }, 300);
-  const res = await api(`/api/lookup?q=${encodeURIComponent(query)}`).finally(() => clearTimeout(slow));
+  const res = await (pending || fetchLookup(query));
+  clearTimeout(slow);
+  if (run !== sheet.run) return;
   open();
   const isRoot = sheet.stack.length === 1;
   if (isRoot && sheet.ctx) highlightMatch(sheet.ctx.seg, sheet.ctx.offset, res.length);
   const nav = sheet.stack.length > 1
     ? h("div", { class: "lookup-nav" }, iconBtn("back", "Back", () => { sheet.stack.pop(); renderLookup(); }), query.slice(0, res.length || query.length))
     : null;
-  if (!res.entries.length) {
-    bodyEl.replaceChildren(nav || "", h("div", { class: "no-result" }, "No results"));
+  if (res.error || !res.entries.length) {
+    bodyEl.replaceChildren(nav || "", h("div", { class: "no-result" }, res.error ? `The dictionary is not reachable: ${res.error}` : "No results"));
     return;
   }
   bodyEl.replaceChildren(nav || "", ...res.entries.map((entry) => renderEntry(entry, isRoot ? res.length : 0)));
@@ -1236,6 +1264,7 @@ async function addCard(entry, btn, matchLength) {
 }
 
 function closeSheet(silent = false) {
+  sheet.run++;
   if ($("#sheet").hidden) return;
   $("#sheet").hidden = true; $("#sheet-backdrop").hidden = true;
   CSS.highlights?.delete("lookup");
@@ -1314,8 +1343,10 @@ async function fetchCatalog() {
 }
 
 async function ankiPage() {
+  const run = routeRun;
   document.title = "Anki";
   let prefs = await api("/api/settings");
+  if (run !== routeRun) return;
   const row = (label, control, sub) => h("div", { class: "row" },
     h("div", { class: "r-main" }, h("div", { class: "r-title" }, label), sub ? h("div", { class: "r-sub" }, sub) : null), control);
 
@@ -1574,7 +1605,9 @@ const fmtSpan = (sec) => {
 // ---------------------------------------------------------------- favorite lines
 // Each line plays its own clip (saved by the server), so it works after the episode is deleted.
 async function favoritesPage() {
+  const run = routeRun;
   const favs = await api("/api/favorites");
+  if (run !== routeRun) return;
   if (audio !== audioEl) { audio.pause(); audio = audioEl; }
   audio.pause();
   const list = h("div", { class: "fav-list" });
@@ -1702,8 +1735,8 @@ function renderBreakdown(bd) {
 // Statistics (like Screen Time): one period at a time, with arrows to move through the past.
 // A big daily average, a few labelled bars, then the counts for the period.
 async function statsPage() {
+  const run = routeRun;
   document.title = "Statistics";
-  const overall = await api("/api/stats");
   const KINDS = { week: "Week", month: "Month", year: "Year" };
   let kind = store.get("statsKind", "week");
   if (!KINDS[kind]) kind = "week";
@@ -1759,7 +1792,8 @@ async function statsPage() {
 
   const tabs = h("div", { class: "lib-tabs st-tabs" }, ...Object.entries(KINDS).map(([id, label]) => h("button", { class: id === kind ? "on" : "",
     onclick: (e) => { kind = id; store.set("statsKind", id); e.currentTarget.parentElement.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === e.currentTarget)); show(); } }, label)));
-  await show();
+  const [overall] = await Promise.all([api("/api/stats"), show()]);
+  if (run !== routeRun) return;
 
   view.append(pageHeader("Statistics"), h("div", { class: "page st-page" },
     tabs, body,
@@ -1770,8 +1804,10 @@ async function statsPage() {
 }
 
 async function settingsPage() {
+  const run = routeRun;
   document.title = "Settings";
   const [list, st, prefs] = await Promise.all([loadDictionaries(), api("/api/status"), api("/api/settings")]);
+  if (run !== routeRun) return;
   let order = list.map((d) => ({ ...d }));
   const box = h("div", { class: "list" });
 

@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
@@ -27,7 +28,7 @@ app = FastAPI(title="Podcast Reader")
 
 
 class TextGzip:
-    """Gzips JSON and text answers (a dictionary lookup can weigh 200 KB, 15 KB once compressed).
+    """Sets how long phones keep the static files, and gzips JSON and text answers (a dictionary lookup can weigh 200 KB, 15 KB once compressed).
     Media, images and range requests pass through untouched, so seeking keeps working."""
     TYPES = ("application/json", "application/manifest+json", "text/html", "text/css", "text/javascript", "text/plain")
 
@@ -35,16 +36,24 @@ class TextGzip:
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or b"gzip" not in dict(scope["headers"]).get(b"accept-encoding", b""):
+        if scope["type"] != "http":
             return await self.app(scope, receive, send)
+        accepts_gzip = b"gzip" in dict(scope["headers"]).get(b"accept-encoding", b"")
         start, chunks, passthrough = None, [], False
+        cache = None
+        if scope["path"].startswith("/static/"):
+            # Files loaded with ?v=N change name at each release, so phones may keep them for good.
+            versioned = scope["query_string"].startswith(b"v=")
+            cache = b"public, max-age=31536000, immutable" if versioned else b"public, max-age=86400"
 
         async def wrapped(msg):
             nonlocal start, passthrough
             if msg["type"] == "http.response.start":
+                if cache and msg["status"] == 200:
+                    msg = {**msg, "headers": [*msg.get("headers", []), (b"cache-control", cache)]}
                 headers = {k.lower(): v for k, v in msg.get("headers", [])}
                 ctype = headers.get(b"content-type", b"").split(b";")[0].decode()
-                if msg["status"] == 200 and ctype in self.TYPES and b"content-encoding" not in headers:
+                if accepts_gzip and msg["status"] == 200 and ctype in self.TYPES and b"content-encoding" not in headers:
                     start = msg
                 else:
                     passthrough = True
@@ -97,16 +106,6 @@ def service_worker():
     return FileResponse(WEB / "sw.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
 
-@app.middleware("http")
-async def static_cache(request, call_next):
-    # Files loaded with ?v=N change name at each release, so phones may keep them for good.
-    response = await call_next(request)
-    if request.url.path.startswith("/static/") and response.status_code == 200:
-        versioned = "v" in request.query_params
-        response.headers["Cache-Control"] = "public, max-age=31536000, immutable" if versioned else "public, max-age=86400"
-    return response
-
-
 @app.get("/manifest.webmanifest")
 def manifest():
     return FileResponse(WEB / "manifest.webmanifest", media_type="application/manifest+json")
@@ -149,7 +148,10 @@ def podcasts():
 
 @app.post("/api/podcasts")
 async def add_podcast(request: Request):
-    link = (await request.json()).get("link", "")
+    return await run_in_threadpool(_add_podcast, (await request.json()).get("link", ""))
+
+
+def _add_podcast(link):
     try:
         if (list_id := feeds.youtube_playlist_id(link)):
             return {"id": feeds.add_youtube_playlist(list_id)}
@@ -186,7 +188,7 @@ def delete_podcast(pid: int):
     return {"ok": True}
 
 
-EPISODE_COLS = "id, podcast_id, title, image, pub_date, duration, status, progress, error, channel, played"
+EPISODE_COLS = "id, podcast_id, title, image, pub_date, duration, status, progress, error, channel, played, transcribed_at"
 
 
 def _delete_episode_files(eid):
@@ -252,11 +254,13 @@ def episode(eid: str):
 
 
 @app.get("/api/episodes/{eid}/transcript")
-def transcript(eid: str):
+def transcript(eid: str, v: str = ""):
+    """With ?v=<transcription time>, the phone keeps the file: reopening an episode is then immediate."""
     path = TRANSCRIPT_DIR / f"{eid}.json"
     if not path.exists():
         raise HTTPException(404, "This episode is not transcribed yet.")
-    return FileResponse(path, media_type="application/json")
+    return FileResponse(path, media_type="application/json",
+                        headers={"Cache-Control": "private, max-age=31536000, immutable" if v else "no-cache"})
 
 
 @app.post("/api/episodes/{eid}/translate")
@@ -264,7 +268,7 @@ async def translate(eid: str, request: Request):
     from . import translate as tr
     index = int((await request.json()).get("index", -1))
     try:
-        return {"text": tr.translate_line(eid, index), "language": db.get_settings()["translation_language"]}
+        return {"text": await run_in_threadpool(tr.translate_line, eid, index), "language": db.get_settings()["translation_language"]}
     except FileNotFoundError:
         raise HTTPException(404, "This episode is not transcribed yet.")
     except ValueError as e:
@@ -286,7 +290,7 @@ async def translate_range(eid: str, request: Request):
     from . import translate as tr
     body = await request.json()
     try:
-        return tr.translate_range(eid, int(body.get("start", -1)), int(body.get("count", tr.BATCH_SIZE)))
+        return await run_in_threadpool(tr.translate_range, eid, int(body.get("start", -1)), int(body.get("count", tr.BATCH_SIZE)))
     except FileNotFoundError:
         raise HTTPException(404, "This episode is not transcribed yet.")
     except ValueError as e:
@@ -330,7 +334,7 @@ def favorite_list(episode: str = ""):
 async def favorite_add(request: Request):
     body = await request.json()
     try:
-        return favorites.add(str(body.get("episode_id", "")), int(body.get("index", -1)))
+        return await run_in_threadpool(favorites.add, str(body.get("episode_id", "")), int(body.get("index", -1)))
     except FileNotFoundError:
         raise HTTPException(404, "The transcript or audio of this episode is not on this computer.")
     except (KeyError, ValueError):
@@ -553,7 +557,7 @@ async def anki_check(request: Request):
     """Try an AnkiConnect address (and key) before saving them."""
     body = await request.json()
     try:
-        version = anki.invoke("version", url=body.get("url") or None, key=body.get("key"))
+        version = await run_in_threadpool(anki.invoke, "version", url=body.get("url") or None, key=body.get("key"))
         return {"ok": True, "version": version}
     except Exception as e:
         return {"ok": False, "error": str(e)}
@@ -563,7 +567,7 @@ async def anki_check(request: Request):
 async def anki_known(request: Request):
     """Which of these words already have a note in Anki (and in which decks), or a card waiting in the queue."""
     words = [str(w) for w in (await request.json()).get("words", [])][:50]
-    return {"known": anki.known_words(words), "queued": anki.queued_words(words)}
+    return {"known": await run_in_threadpool(anki.known_words, words), "queued": anki.queued_words(words)}
 
 
 @app.get("/api/anki/catalog")
@@ -601,6 +605,6 @@ async def add_card(request: Request):
             row = conn.execute("SELECT audio_url FROM episodes WHERE id=?", (card["episode_id"],)).fetchone()
             youtube = bool(row) and feeds.is_youtube(row["audio_url"] or "")
     card["format"] = anki.card_format("youtube" if youtube else "podcast")
-    status_, detail = anki.enqueue(card)
+    status_, detail = await run_in_threadpool(anki.enqueue, card)
     code = 200 if status_ in ("added", "pending") else 502
     return JSONResponse({"status": status_, "detail": detail}, status_code=code)
