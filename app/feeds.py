@@ -184,7 +184,7 @@ def add_youtube_video(link):
     pub = time.mktime(time.strptime(upload, "%Y%m%d")) if upload else time.time()
     thumb = info.get("thumbnail") or f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
     with connect() as conn:
-        pid = _youtube_list(conn, YOUTUBE_FEED, "YouTube", "Videos you added", thumb)
+        pid = _youtube_list(conn, YOUTUBE_FEED, "YouTube", "Added videos", thumb)
         eid = _add_video_row(conn, pid, YOUTUBE_FEED, vid, info.get("title"),
                              f"{info.get('channel') or info.get('uploader') or ''}\n\n{info.get('description') or ''}".strip(),
                              thumb, pub, info.get("duration"), info.get("channel") or info.get("uploader"))

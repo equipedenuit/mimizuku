@@ -246,7 +246,8 @@ def episodes(pid: int, offset: int = 0, limit: int = 50):
         p = conn.execute("SELECT * FROM podcasts WHERE id=?", (pid,)).fetchone()
         if not p:
             raise HTTPException(404)
-        rows = conn.execute(f"SELECT {EPISODE_COLS} FROM episodes WHERE podcast_id=? AND deleted=0 "
+        rows = conn.execute(f"SELECT {EPISODE_COLS}, po.seconds AS position, po.updated_at AS position_at FROM episodes "
+                            "LEFT JOIN positions po ON po.episode_id = id WHERE podcast_id=? AND deleted=0 "
                             "ORDER BY pub_date DESC LIMIT ? OFFSET ?", (pid, limit, offset))
         return {"podcast": dict(p), "episodes": [dict(r) for r in rows]}
 
@@ -265,6 +266,17 @@ def episode(eid: str):
     e["local_audio"] = any(not p.name.endswith(".part") for p in AUDIO_DIR.glob(f"{eid}.*"))
     e["media"] = "video" if feeds.is_youtube(e["audio_url"] or "") else "audio"
     return e
+
+
+@app.get("/api/resume")
+def resume():
+    """The last episode listened to, unless it is finished: shown at the top of the library."""
+    with connect() as conn:
+        e = conn.execute("SELECT e.id, e.title, e.duration, p.title AS podcast, COALESCE(NULLIF(e.image, ''), p.image) AS image, po.seconds AS position FROM positions po "
+                         "JOIN episodes e ON e.id = po.episode_id JOIN podcasts p ON p.id = e.podcast_id "
+                         "WHERE e.deleted = 0 AND e.played = 0 AND po.seconds > 5 AND e.duration - po.seconds > 20 "
+                         "ORDER BY po.updated_at DESC LIMIT 1").fetchone()
+    return dict(e) if e else None
 
 
 @app.post("/api/positions")

@@ -98,13 +98,14 @@ const ICON = {
   translate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h9M8.5 3v2M6 5c.6 3 2.6 5.6 5.5 7M11 5c-.8 3.6-3.5 6.6-7 8"/><path d="M13 21l4-9 4 9M14.5 18h5"/></svg>',
   stats: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>',
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
+  filter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M7 12h10M10 17h4"/></svg>',
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></svg>',
   play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.7l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>',
   pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4.2" height="16" rx="1.2"/><rect x="13.8" y="4" width="4.2" height="16" rx="1.2"/></svg>',
-  prev: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2.2v14H6zM20 6.2v11.6a1 1 0 0 1-1.6.8l-8.3-5.8a1 1 0 0 1 0-1.6l8.3-5.8a1 1 0 0 1 1.6.8z"/></svg>',
-  next: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.8 5H18v14h-2.2zM4 6.2v11.6a1 1 0 0 0 1.6.8l8.3-5.8a1 1 0 0 0 0-1.6L5.6 5.4A1 1 0 0 0 4 6.2z"/></svg>',
+  prev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5v14M18 6l-8 6 8 6z"/></svg>',
+  next: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 5v14M6 6l8 6-8 6z"/></svg>',
   loop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/><text x="12" y="14.5" font-size="7" font-weight="800" text-anchor="middle" fill="currentColor" stroke="none">1</text></svg>',
   up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>',
   down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
@@ -240,8 +241,40 @@ async function route() {
     view.replaceChildren(h("div", { class: "page" }, h("p", { class: "empty" }, `Could not load this page: ${e.message}`)));
   }
 }
-window.addEventListener("hashchange", route);
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const EASE = "cubic-bezier(.2, .8, .2, 1)";
+// The screen is held still until the page is there, for 200 ms at most: a slow answer must not freeze the app.
+function navigate() {
+  if (!document.startViewTransition || calm.matches || document.hidden) return route();
+  const t = document.startViewTransition(() => Promise.race([route(), new Promise((r) => setTimeout(r, 200))]));
+  t.ready.catch(() => {}); t.finished.catch(() => {});
+}
+const appear = (el) => { if (!calm.matches) el.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: EASE }); };
+const library = { from: null, top: 0 }; // the cover last opened and how far the library was scrolled
+window.addEventListener("hashchange", navigate);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+
+// ---------------------------------------------------------------- the band
+// Like the paper band around a Japanese book (帯): it carries what plays next, one per page.
+const partBar = (ep) => h("span", { class: "part", "aria-hidden": "true" }, h("i", { style: `width:${Math.min(100, ep.position / ep.duration * 100)}%` }));
+const unfinished = (ep) => !ep.played && ep.duration > 0 && ep.position > 5 && ep.duration - ep.position > 20;
+const minLeft = (ep) => `${Math.ceil((ep.duration - ep.position) / 60)} min left`;
+function band(ep, { image = null, cls = "" } = {}) {
+  const started = unfinished(ep), sub = started ? minLeft(ep) : fmtDur(ep.duration);
+  return h("button", { class: `band ${cls}`, "aria-label": `${started ? "Resume" : "Play"} ${ep.title}${sub ? `, ${sub}` : ""}`, onclick: () => (location.hash = `#/episode/${ep.id}`) },
+    image ? h("img", { src: image, alt: "", class: /ytimg\.com\//.test(image) ? "wide" : null, onerror: (e) => e.target.remove() }) : null,
+    h("span", { class: "band-text" }, h("span", { class: "band-title", lang: "ja" }, ep.title), h("span", { class: "band-sub" }, sub), started ? partBar(ep) : null),
+    h("span", { class: "band-icon", html: ICON.play }));
+}
+// The episode being listened to, at the top of the library. Shown at once from the last visit, like the library.
+function resumeBand() {
+  const box = h("div");
+  const show = (ep) => box.replaceChildren(...(ep ? [band(ep, { image: ep.image, cls: "resume" })] : []));
+  const cached = store.get("resumeCache", null);
+  show(cached);
+  api("/api/resume").then((ep) => { store.set("resumeCache", ep); if (JSON.stringify(ep) !== JSON.stringify(cached)) show(ep); }).catch(() => {});
+  return box;
+}
 
 // ---------------------------------------------------------------- library
 async function libraryPage() {
@@ -254,7 +287,7 @@ async function libraryPage() {
   if (run !== routeRun) return;
   if (cached) {
     fresh.then((p) => {
-      if (JSON.stringify(p) !== JSON.stringify(cached) && run === routeRun) route();
+      if (JSON.stringify(p) !== JSON.stringify(cached) && run === routeRun) { library.top = view.scrollTop; route(); }
     }).catch(() => {});
   }
   const input = h("input", { class: "field", type: "url", placeholder: "Paste a podcast, video, playlist, or channel link", autocomplete: "off" });
@@ -286,47 +319,58 @@ async function libraryPage() {
     channel: ["Channel", (a, b) => channel(a).localeCompare(channel(b), "ja") || (a.title || "").localeCompare(b.title || "", "ja")],
     progress: ["Progress", (a, b) => (b.transcribed || 0) - (a.transcribed || 0) || b.id - a.id],
   };
-  const counts = { podcasts: podcasts.filter((p) => !isVideo(p)).length, videos: podcasts.filter(isVideo).length };
-  let tab = store.get("libTab", counts.podcasts || !counts.videos ? "podcasts" : "videos");
+  const counts = { all: podcasts.length, podcasts: podcasts.filter((p) => !isVideo(p)).length, videos: podcasts.filter(isVideo).length };
+  let tab = store.get("libShow", "all");
   let sort = store.get("libSort", "added");
   if (!SORTS[sort]) sort = "added";
 
   const grid = h("div", { class: "podcast-grid" });
   const renderGrid = () => {
-    const shown = podcasts.filter((p) => (tab === "videos") === isVideo(p)).sort(SORTS[sort][1]);
+    const shown = podcasts.filter((p) => tab === "all" || (tab === "videos") === isVideo(p)).sort(SORTS[sort][1]);
     grid.replaceChildren(...shown.map((p) =>
-      h("button", { class: "podcast-card", onclick: () => (location.hash = `#/podcast/${p.id}`) },
-        p.image ? h("img", { src: p.image, alt: "", loading: "lazy" }) : h("div", { class: "cover-ph" }),
-        h("div", { class: "pc-title", lang: "ja" }, p.title || "Untitled"),
+      h("button", { class: p.transcribed ? "podcast-card ready" : "podcast-card", onclick: (e) => {
+        grid.querySelectorAll("img").forEach((i) => (i.style.viewTransitionName = ""));
+        const img = e.currentTarget.querySelector("img");
+        if (img) img.style.viewTransitionName = "cover";
+        library.from = p.id; library.top = view.scrollTop;
+        location.hash = `#/podcast/${p.id}`;
+      } },
+        p.image ? h("img", { src: p.image, alt: "", loading: p.id === library.from ? "eager" : "lazy", style: p.id === library.from ? "view-transition-name: cover" : null,
+          onerror: (e) => e.target.replaceWith(h("div", { class: "cover-ph" })) }) : h("div", { class: "cover-ph" }),
+        h("div", { class: "pc-band" }, h("div", { class: "pc-title", lang: "ja" }, p.title || "Untitled"),
         channel(p) && channel(p) !== p.title ? h("div", { class: "pc-channel" }, channel(p)) : null,
-        h("div", { class: "pc-meta" }, `${p.episodes} ${p.episodes === 1 ? (isVideo(p) ? "video" : "episode") : (isVideo(p) ? "videos" : "episodes")}, ${p.transcribed || 0} transcribed`))));
+        h("div", { class: "pc-meta" }, `${p.episodes} ${p.episodes === 1 ? (isVideo(p) ? "video" : "episode") : (isVideo(p) ? "videos" : "episodes")}, ${p.transcribed || 0} transcribed`)))));
+    grid.classList.toggle("videos", tab === "videos");
     if (!shown.length) grid.append(h("p", { class: "empty grid-empty" }, tab === "videos" ? "No videos yet. To add a YouTube video, playlist, or channel, use the + button." : "No podcasts yet. To add one, use the + button."));
   };
   const tabBtn = (id, label) => h("button", { class: tab === id ? "on" : "", onclick: (e) => {
-    tab = id; store.set("libTab", id);
+    tab = id; store.set("libShow", id);
     e.currentTarget.parentElement.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === e.currentTarget));
-    renderGrid();
+    renderGrid(); appear(grid);
   } }, label, h("span", { class: "seg-count" }, String(counts[id])));
   const sortSelect = h("select", { class: "field sort-select", "aria-label": "Sort By" },
     ...Object.entries(SORTS).map(([id, [label]]) => h("option", { value: id, selected: id === sort }, label)));
   sortSelect.addEventListener("change", () => { sort = sortSelect.value; store.set("libSort", sort); renderGrid(); });
-  const bar = h("div", { class: "lib-bar" }, h("div", { class: "lib-tabs" }, tabBtn("podcasts", "Podcasts"), tabBtn("videos", "Videos")), sortSelect);
+  const bar = h("div", { class: "lib-bar" }, h("div", { class: "lib-tabs" }, tabBtn("all", "All"), tabBtn("podcasts", "Podcasts"), tabBtn("videos", "Videos")));
   renderGrid();
 
   view.append(
     h("header", { class: "topbar wide" },
       h("h1", { class: "brand" }, h("img", { src: "/static/icons/owl.png", alt: "" }), "Mimizuku"),
+      // The system's own list opens over the round button.
+      podcasts.length ? h("span", { class: "icon-btn sort-btn", title: "Sort By" }, h("span", { html: ICON.filter }), sortSelect) : null,
       iconBtn("plus", "Add Podcast or Video", () => { form.hidden = !form.hidden; if (!form.hidden) input.focus(); }),
       iconBtn("gear", "Open Settings", () => (location.hash = "#/settings"))),
     h("div", { class: "page wide" }, form,
-      podcasts.length ? [bar, grid] : h("p", { class: "empty" }, "Add a podcast with its Spotify, Apple Podcasts, or feed link, or add a YouTube video, a playlist, or a whole channel.")));
+      podcasts.length ? [resumeBand(), bar, grid] : h("p", { class: "empty" }, "Add a podcast with its Spotify, Apple Podcasts, or feed link, or add a YouTube video, a playlist, or a whole channel.")));
+  view.scrollTop = library.top; library.top = 0; // back where the library was left
 }
 
 // ---------------------------------------------------------------- podcast page
 function statusChip(ep, onTranscribe) {
   const pct = Math.round((ep.progress || 0) * 100);
   switch (ep.status) {
-    case "done": return h("span", { class: "chip done" }, "Transcribed");
+    case "done": return h("span", { class: "ep-ok", role: "img", "aria-label": "Transcribed", title: "Transcribed", html: ICON.check });
     case "queued": return h("span", { class: "chip busy" }, "Queued");
     case "downloading": return h("span", { class: "chip busy" }, `Downloading ${pct}%`);
     case "transcribing": return h("span", { class: "chip busy" }, `${pct}%`);
@@ -344,6 +388,15 @@ async function podcastPage(pid) {
   const rows = new Map();
   let isPlaylist = false; // YouTube playlists and channels have no dates: their videos are listed in order
   let podcast = null;
+  // The band: the unfinished episode listened to last, otherwise the next one that is ready.
+  const bandBox = h("div", { class: "band-box" });
+  let nowId = null;
+  const findNow = (eps) => { nowId = eps.filter(unfinished).sort((a, b) => b.position_at - a.position_at)[0]?.id ?? null; };
+  const updateBand = () => {
+    const eps = [...list.children].map((c) => c.ep);
+    const ep = eps.find((e) => e.id === nowId && unfinished(e)) || eps.find((e) => e.status === "done" && !e.played);
+    bandBox.replaceChildren(...(ep ? [band(ep)] : []));
+  };
 
   const transcribe = async (ep, e) => {
     e.stopPropagation();
@@ -358,7 +411,7 @@ async function podcastPage(pid) {
     try {
       await api(`/api/episodes/${ep.id}/played`, { json: { played } });
       ep.played = played;
-      renderRow(ep);
+      renderRow(ep); updateBand();
     } catch (e) { toast(e.message, 4000); }
   };
   const remove = async (ep) => {
@@ -367,7 +420,7 @@ async function podcastPage(pid) {
     rows.delete(ep.id);
     item.style.height = `${item.offsetHeight}px`;
     requestAnimationFrame(() => item.classList.add("removing"));
-    setTimeout(() => item.remove(), 260);
+    setTimeout(() => { item.remove(); updateBand(); }, 260);
     offset--;
     // The YouTube list disappears with its last video: go back to the library then.
     if (!rows.size && podcast.feed_url === "youtube:videos") location.hash = "#/";
@@ -376,11 +429,12 @@ async function podcastPage(pid) {
     const vid = isVideos();
     // Videos added one by one, or a playlist mixing channels: show each video's channel.
     const showChannel = ep.channel && ep.channel !== podcast.title && ep.channel !== podcast.author;
-    const row = h("div", { class: ep.played ? "episode played" : "episode", role: "button", tabindex: "0", onclick: () => (location.hash = `#/episode/${ep.id}`) },
+    const row = h("div", { class: `episode${ep.played ? " played" : ""}${ep.id === nowId ? " now" : ""}`, role: "button", tabindex: "0", onclick: () => (location.hash = `#/episode/${ep.id}`) },
       h("div", { class: "ep-main" },
         h("div", { class: "ep-title", lang: "ja" }, ep.title),
         metaParts(showChannel ? "ep-meta has-channel" : "ep-meta",
-          [showChannel ? ep.channel : "", ep.played ? h("span", { class: "ep-played" }, h("span", { html: ICON.check, "aria-hidden": "true" }), vid ? "Watched" : "Played") : "", isPlaylist ? "" : fmtDate(ep.pub_date), fmtDur(ep.duration)])),
+          [showChannel ? ep.channel : "", ep.played ? (vid ? "Watched" : "Played") : "", isPlaylist ? "" : fmtDate(ep.pub_date), unfinished(ep) ? minLeft(ep) : fmtDur(ep.duration)]),
+        unfinished(ep) ? partBar(ep) : null),
       statusChip(ep, (e) => transcribe(ep, e)));
     // Swipe right to mark as played (or not), swipe left to show Delete.
     const item = swipeRow(row, {
@@ -388,6 +442,7 @@ async function podcastPage(pid) {
         icon: ep.played ? "undo" : "check", run: () => togglePlayed(ep) },
       end: { label: "Delete", run: () => remove(ep) },
     });
+    item.ep = ep;
     const old = rows.get(ep.id);
     if (old) old.replaceWith(item); else list.append(item);
     rows.set(ep.id, item);
@@ -398,10 +453,12 @@ async function podcastPage(pid) {
     const data = await api(`/api/podcasts/${pid}/episodes?offset=${offset}&limit=${PAGE}`);
     podcast = data.podcast;
     isPlaylist = /^youtube:(playlist|channel):/.test(podcast.feed_url || "");
+    if (!offset) findNow(data.episodes);
     // Nothing changed since the last visit: the rows on screen are already right.
     if (JSON.stringify(data) !== shownData) data.episodes.forEach(renderRow);
     offset += data.episodes.length;
     more.hidden = data.episodes.length < PAGE;
+    updateBand();
     return data;
   };
   more.onclick = load;
@@ -418,23 +475,35 @@ async function podcastPage(pid) {
       const ids = new Set(d.episodes.map((e) => e.id));
       for (const [id, row] of rows) if (!ids.has(id)) { row.remove(); rows.delete(id); }
       list.replaceChildren(...d.episodes.map((e) => rows.get(e.id)));
+      updateBand();
     }
     return d;
   });
   if (cached) {
     podcast = cached.podcast;
     isPlaylist = /^youtube:(playlist|channel):/.test(podcast.feed_url || "");
-    cached.episodes.forEach(renderRow);
+    findNow(cached.episodes);
+    cached.episodes.forEach(renderRow); updateBand();
     fresh.then((d) => { if (d.episodes.some((e) => ["queued", "downloading", "transcribing"].includes(e.status))) schedulePoll(); }).catch(() => {});
   }
   const data = cached || await fresh;
   if (run !== routeRun) return;
   const p = data.podcast;
   document.title = p.title;
+  // A short Japanese name is written down the side of the cover, like the spine of a book.
+  const spine = p.image && /[\u3040-\u30ff\u4e00-\u9fff]/.test(p.title) && !/[A-Za-z]{4}/.test(p.title) && [...p.title].length <= 18;
+  const head = h("div", { class: "podcast-head" },
+    p.image ? h("img", { src: p.image, alt: "", style: "view-transition-name: cover", onerror: (e) => e.target.replaceWith(h("div", { class: "cover-ph" })) }) : null,
+    spine ? h("h2", { class: "spine", lang: "ja" }, p.title) : null,
+    h("div", { class: "ph-text" }, spine ? null : h("h2", { lang: "ja" }, p.title), p.feed_url === "youtube:videos" ? h("p", {}, "Added videos") : p.author && p.author !== p.title ? h("p", {}, p.author) : null));
+  const barTitle = h("div", { class: "title-sm away", lang: "ja" }, h("div", { class: "t1" }, p.title));
+  // The name goes up into the top bar once it is scrolled away.
+  const seen = new IntersectionObserver(([e]) => barTitle.classList.toggle("away", e.isIntersecting), { root: view, rootMargin: "-70px 0px 0px" });
+  seen.observe(head);
   view.append(
     h("header", { class: "topbar" },
       iconBtn("back", "Back", () => (location.hash = "#/")),
-      h("div", { class: "title-sm" }, h("div", { class: "t1" }, p.title)),
+      barTitle,
       h("div", { class: "topbar-actions" },
         p.feed_url === "youtube:videos" ? null : iconBtn("refresh", "Refresh Feed", async () => {
           await api(`/api/podcasts/${pid}/refresh`, { method: "POST" });
@@ -448,10 +517,7 @@ async function podcastPage(pid) {
           location.hash = "#/";
         }))),
     h("div", { class: "page" },
-      h("div", { class: "podcast-head" },
-        p.image ? h("img", { src: p.image, alt: "" }) : null,
-        h("div", {}, h("h2", {}, p.title), h("p", {}, p.author || ""))),
-      list, more));
+      head, bandBox, list, more));
 
   // Follow transcriptions in progress.
   let timer = null;
@@ -467,7 +533,7 @@ async function podcastPage(pid) {
   };
   function schedulePoll() { if (!timer && run === routeRun) timer = setTimeout(poll, 2500); }
   if (data.episodes.some((e) => ["queued", "downloading", "transcribing"].includes(e.status))) schedulePoll();
-  cleanup = () => clearTimeout(timer);
+  cleanup = () => { clearTimeout(timer); seen.disconnect(); };
 }
 
 // ---------------------------------------------------------------- player
@@ -544,12 +610,13 @@ async function playerPage(eid) {
 
   const transcript = h("div", { class: "transcript", lang: "ja" });
   const videoBox = isVideo ? h("div", { class: "video-box" }, videoEl) : null;
-  const followPill = h("button", { class: "follow-pill", hidden: true, onclick: () => { player.follow = true; followPill.hidden = true; scrollToActive(true); } }, "Back to Current Line");
+  const followPill = h("button", { class: "follow-pill", hidden: true, onclick: () => { player.follow = true; followPill.hidden = true; scrollToActive(); } }, "Back to Current Line");
   const scrubber = h("input", { class: "scrubber", type: "range", min: 0, max: 1000, value: 0, step: 1, "aria-label": "Position" });
   const tCur = h("span", {}, "0:00"), tDur = h("span", {}, fmtDur(ep.duration) ? fmtTime(ep.duration) : "0:00");
   const playBtn = iconBtn("play", "Play", () => (audio.paused ? audio.play() : audio.pause()), "play-btn");
   let speed = store.get("speed", 1);
-  const speedBtn = h("button", { class: "icon-btn speed-btn", "aria-label": "Change Speed" }, `${speed}×`);
+  const speedText = h("b", {}, `${speed}×`);
+  const speedBtn = h("button", { class: "icon-btn speed-btn", "aria-label": "Change Speed" }, speedText);
   const loopBtn = iconBtn("loop", "Loop Line", () => {
     player.loop = !player.loop;
     player.loopIdx = player.loop ? segIndexAt(audio.currentTime) : -1;
@@ -572,7 +639,7 @@ async function playerPage(eid) {
   document.body.classList.add("in-player"); // notifications then stay above the player controls
   speedBtn.onclick = () => {
     speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length] ?? 1;
-    audio.playbackRate = speed; speedBtn.textContent = `${speed}×`; store.set("speed", speed);
+    audio.playbackRate = speed; speedText.textContent = `${speed}×`; store.set("speed", speed);
   };
 
   // Translate every line (for a hard video: watch it with translations first, then without).
@@ -584,20 +651,49 @@ async function playerPage(eid) {
   withKey(trAllBtn, "T");
   player.showAll = false;
 
-  view.append(h("div", { class: isVideo ? "player has-video" : "player" },
+  // Vertical text is read from right to left, like a novel. Horizontal text is one touch away.
+  player.vertical = store.get("vertical", true);
+  const lineTr = h("div", { class: "line-tr", lang: "en" });
+  const lineStrip = h("div", { class: "line-strip" }, lineTr);
+  // In vertical text, the buttons and the translation of the current line have their own place below.
+  const buttonsHome = (s) => s && s.el.querySelector(".seg-actions").append(s.favBtn, s.trBtn);
+  player.strip = () => {
+    const s = player.segs[player.active];
+    if (!player.vertical || !s) return lineStrip.replaceChildren(lineTr);
+    lineTr.textContent = s.el.querySelector(".seg-tr")?.textContent || "";
+    if (lineStrip.firstChild !== s.trBtn) lineStrip.replaceChildren(s.trBtn, s.favBtn, lineTr);
+  };
+  const layBtn = h("button", { class: "icon-btn lay-btn", lang: "ja", onclick: () => {
+    store.set("vertical", player.vertical = !player.vertical);
+    buttonsHome(player.segs[player.active]);
+    setLayout(); player.strip();
+    player.follow = true; followPill.hidden = true;
+    scrollToActive(true); appear(transcript);
+  } });
+  // Each button has its name under it, as in Terebi.
+  const named = (btn, name) => { btn.append(h("span", { class: "btn-name" }, name)); return btn; };
+  const root = h("div", { class: isVideo ? "player has-video" : "player" });
+  const setLayout = () => {
+    root.classList.toggle("vertical", player.vertical);
+    layBtn.textContent = player.vertical ? "横" : "縦";
+    setLabel(layBtn, player.vertical ? "Show Text Horizontally" : "Show Text Vertically");
+  };
+  setLayout();
+  root.append(
     h("header", { class: "topbar" },
       iconBtn("back", "Back", () => (location.hash = `#/podcast/${ep.podcast_id}`)),
-      h("div", { class: "title-sm" }, h("div", { class: "t1" }, ep.title), h("div", { class: "t2" }, ep.podcast.title)),
-      trAllBtn),
-    videoBox, transcript, followPill,
-    h("div", { class: "controls" },
+      h("div", { class: "title-sm" }, h("div", { class: "t1" }, ep.title), h("div", { class: "t2" }, (isVideo && ep.channel) || ep.podcast.title)),
+      layBtn, trAllBtn),
+    ...(videoBox ? [videoBox] : []), transcript, lineStrip,
+    h("div", { class: "controls" }, followPill,
       scrubber, h("div", { class: "times" }, tCur, tDur),
       h("div", { class: "buttons" },
-        speedBtn,
-        withKey(iconBtn("prev", "Previous Line", () => stepSentence(-1)), "Left Arrow", "ArrowLeft"),
+        named(speedBtn, "Speed"),
+        named(withKey(iconBtn("prev", "Previous Line", () => stepSentence(-1)), "Left Arrow", "ArrowLeft"), "Previous"),
         playBtn,
-        withKey(iconBtn("next", "Next Line", () => stepSentence(1)), "Right Arrow", "ArrowRight"),
-        loopBtn))));
+        named(withKey(iconBtn("next", "Next Line", () => stepSentence(1)), "Right Arrow", "ArrowRight"), "Next"),
+        named(loopBtn, "Loop"))));
+  view.append(root);
 
   // --- audio
   // Only this episode's own media gives its position: never the one still loaded from before.
@@ -638,7 +734,7 @@ async function playerPage(eid) {
   }
 
   let seeking = false;
-  scrubber.addEventListener("input", () => { seeking = true; tCur.textContent = fmtTime(scrubber.value / 1000 * (audio.duration || 0)); });
+  scrubber.addEventListener("input", () => { seeking = true; scrubber.style.setProperty("--v", scrubber.value / 10 + "%"); tCur.textContent = fmtTime(scrubber.value / 1000 * (audio.duration || 0)); });
   scrubber.addEventListener("change", () => {
     audio.currentTime = scrubber.value / 1000 * (audio.duration || 0); seeking = false; player.follow = true; followPill.hidden = true;
     if (player.loop) player.loopIdx = segIndexAt(audio.currentTime);
@@ -649,11 +745,12 @@ async function playerPage(eid) {
     setLabel(playBtn, audio.paused ? "Play" : "Pause");
     if (!audio.paused) tick(); else { cancelAnimationFrame(player.raf); savePos(true); }
   };
-  const onMeta = () => { tDur.textContent = fmtTime(audio.duration); };
+  const onMeta = () => { tDur.textContent = fmtTime(audio.duration); onTime(); };
   let lastSave = 0;
   const onTime = () => {
     if (!seeking && audio.duration) {
       scrubber.value = String(Math.round(audio.currentTime / audio.duration * 1000));
+      scrubber.style.setProperty("--v", `${audio.currentTime / audio.duration * 100}%`);
       tCur.textContent = fmtTime(audio.currentTime);
     }
     if (Date.now() - lastSave > 5000) { lastSave = Date.now(); savePos(); }
@@ -706,7 +803,10 @@ async function playerPage(eid) {
   // --- user scrolling suspends auto-follow
   const suspendFollow = () => { if (player.segs.length) { player.follow = false; followPill.hidden = false; } };
   transcript.addEventListener("touchmove", suspendFollow, { passive: true });
-  transcript.addEventListener("wheel", suspendFollow, { passive: true });
+  transcript.addEventListener("wheel", (e) => {
+    suspendFollow();
+    if (player.vertical && Math.abs(e.deltaY) > Math.abs(e.deltaX)) transcript.scrollLeft -= e.deltaY; // the wheel moves forward, to the left
+  }, { passive: true });
 
   // --- transcript
   const renderTranscript = (data) => {
@@ -789,9 +889,10 @@ async function playerPage(eid) {
     if (i !== player.active || force) {
       player.segs[player.active]?.el.classList.remove("active");
       const prev = player.segs[player.active];
-      if (prev) { prev.el.querySelectorAll(".spoken").forEach((w) => w.classList.remove("spoken")); prev.spoken = 0; }
+      if (prev) { prev.el.querySelectorAll(".spoken, .now").forEach((w) => w.classList.remove("spoken", "now")); prev.spoken = 0; if (player.vertical) buttonsHome(prev); }
       player.active = i;
       if (i >= 0) { player.segs[i].el.classList.add("active"); scrollToActive(force); }
+      player.strip();
     }
     const s = player.segs[i];
     if (s) {
@@ -801,10 +902,12 @@ async function playerPage(eid) {
       while (n < s.words.length && s.words[n].start <= t) n++;
       if (n !== s.spoken || force) {
         const ws = s.textEl.children;
-        for (let k = 0; k < ws.length; k++) ws[k].classList.toggle("spoken", k < n);
+        for (let k = 0; k < ws.length; k++) { ws[k].classList.toggle("spoken", k < n - 1); ws[k].classList.toggle("now", k === n - 1); }
         s.spoken = n;
         followSpoken(s, n ? ws[n - 1] : null);
       }
+      // The word being said fills in time with the voice.
+      if (n) { const w = s.words[n - 1]; s.textEl.children[n - 1].style.setProperty("--p", `${Math.min(1, (t - w.start) / Math.max(.08, w.end - w.start)) * 100}%`); }
     }
   }
 }
@@ -889,22 +992,24 @@ function swipeRow(row, { start, end }) {
 // On-demand translation of one line (Settings → Translation). Tap again to hide it.
 async function toggleTranslation(eid, seg, btn) {
   const shown = seg.el.querySelector(".seg-tr");
-  if (shown) { shown.remove(); btn.classList.remove("on"); return; }
+  if (shown) { shown.remove(); btn.classList.remove("on"); player.strip(); return; }
   btn.classList.add("on");
   const box = h("div", { class: "seg-tr", lang: "en" }, "…");
-  seg.el.append(box);
+  seg.el.append(box); player.strip();
   try {
     box.textContent = (await api(`/api/episodes/${eid}/translate`, { json: { index: seg.i } })).text;
   } catch (e) {
     box.remove(); btn.classList.remove("on");
     toast(e.message, 4000);
   }
+  player.strip();
 }
 
 function showTranslation(seg, text) {
   const box = seg.el.querySelector(".seg-tr");
   if (box) box.textContent = text; else seg.el.append(h("div", { class: "seg-tr", lang: "en" }, text));
   seg.trBtn.classList.add("on");
+  if (seg.i === player.active) player.strip();
 }
 
 function hideAllTranslations(btn) {
@@ -913,6 +1018,7 @@ function hideAllTranslations(btn) {
   btn.classList.remove("toggle-on");
   setLabel(btn, "Show All Translations");
   for (const s of player.segs) { s.el.querySelector(".seg-tr")?.remove(); s.trBtn.classList.remove("on"); }
+  player.strip();
 }
 
 // Shows the cached translations, then has the rest translated 20 lines at a time,
@@ -977,23 +1083,34 @@ function scrollToActive(instant) {
   const s = player.segs[player.active];
   if (!s || !player.follow) return;
   const box = s.el.parentElement;
+  if (player.vertical) {
+    // The line before stays in sight on the right; a line wider than the screen starts at its right edge.
+    const b = box.getBoundingClientRect(), l = s.el.getBoundingClientRect();
+    const margin = Math.max(8, Math.min(b.width * 0.2, (b.width - l.width) / 2));
+    return scrollBox(box, { left: box.scrollLeft + l.right - (b.right - margin) }, instant);
+  }
   // Put the line in the upper part of the screen, but always keep it whole when it fits;
   // a line taller than the screen starts at the top and the spoken words are followed below.
   const room = box.clientHeight - s.el.offsetHeight;
   const margin = Math.max(12, Math.min(box.clientHeight * 0.2, room / 2));
-  scrollBox(box, s.el.offsetTop - margin, instant);
+  scrollBox(box, { top: s.el.offsetTop - margin }, instant);
 }
 
-function scrollBox(box, top, instant) {
-  box.scrollTo({ top, behavior: instant || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+function scrollBox(box, to, instant) {
+  box.scrollTo({ ...to, behavior: instant || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 
 // In a line taller than the screen, keep the word being spoken in view.
 function followSpoken(s, word) {
   if (!player.follow || !word) return;
   const box = s.el.parentElement;
+  if (player.vertical) {
+    const x = word.getBoundingClientRect().left - box.getBoundingClientRect().left;
+    if (x < 16) scrollBox(box, { left: box.scrollLeft + x - box.clientWidth * 0.65 });
+    return;
+  }
   const y = word.getBoundingClientRect().bottom - box.getBoundingClientRect().top;
-  if (y > box.clientHeight - 24) scrollBox(box, box.scrollTop + y - box.clientHeight * 0.35);
+  if (y > box.clientHeight - 24) scrollBox(box, { top: box.scrollTop + y - box.clientHeight * 0.35 });
 }
 
 function stepSentence(dir) {
@@ -1617,13 +1734,13 @@ async function ytSearchPage() {
     ytFill(results, async () => (await api(kind === "podcasts" ? `/api/podcast-search?q=${encodeURIComponent(q)}`
       : `/api/yt/search?q=${encodeURIComponent(q)}&kind=${kind}`)).items);
   };
-  const form = h("form", { class: "yt-search", onsubmit: (e) => { e.preventDefault(); run(); } }, input);
+  const form = h("form", { class: "yt-search find", onsubmit: (e) => { e.preventDefault(); run(); } }, h("span", { html: ICON.search }), input);
   const placeholder = () => (kind === "podcasts" ? "Search podcasts" : "Search YouTube");
   const tabs = ytTabs([["podcasts", "Podcasts"], ["videos", "Videos"], ["playlists", "Playlists"], ["channels", "Channels"]], kind,
     (id) => { kind = id; store.set("ytKind", id); input.placeholder = placeholder(); run(); });
   input.placeholder = placeholder();
   view.append(pageHeader("Search"), h("div", { class: "page" }, form, h("div", { class: "lib-bar" }, tabs), results));
-  if (input.value) run(); else input.focus();
+  if (input.value) run(); else if (matchMedia("(pointer: fine)").matches) input.focus(); // no keyboard over the page on the phone
 }
 
 async function ytChannelPage(channelId) {
@@ -1813,12 +1930,11 @@ async function statsPage() {
 
   const date = (iso, opts) => new Date(iso + "T12:00").toLocaleDateString(undefined, opts);
   const minutes = (sec) => Math.round(sec / 60);
-  const barValue = (sec) => { const m = minutes(sec); return m < 60 ? String(m) : `${Math.round(m / 6) / 10} h`; };
   const title = (p) => kind === "week"
     ? `${date(p.start, { month: "short", day: "numeric" })} – ${date(p.end, p.start.slice(5, 7) === p.end.slice(5, 7) ? { day: "numeric" } : { month: "short", day: "numeric" })}`
     : kind === "month" ? date(p.start, { month: "long", year: "numeric" }) : p.start.slice(0, 4);
-  const barLabel = (b) => kind === "week" ? date(b.start, { weekday: "narrow" })
-    : kind === "year" ? date(b.start, { month: "narrow" })
+  const barLabel = (b) => kind === "week" ? `${date(b.start, { weekday: "short" })} ${Number(b.start.slice(8))}`
+    : kind === "year" ? date(b.start, { month: "short" })
     : b.start === b.end ? String(Number(b.start.slice(8))) : `${Number(b.start.slice(8))}–${Number(b.end.slice(8))}`;
 
   const show = async (start = null) => {
@@ -1828,32 +1944,43 @@ async function statsPage() {
     // A year averages over the months since listening started, not over the empty months before.
     const started = past.findIndex((b) => b.seconds > 0);
     const average = perMonth ? p.seconds / Math.max(1, started < 0 ? past.length : past.length - started) : p.daily_average;
-    const max = Math.max(60, ...p.bars.map((b) => b.seconds));
-    const PLOT = 160;
-    const avgLine = kind === "week" && average >= 30
-      ? h("div", { class: "sp-avg", style: `bottom:${Math.round((average / max) * PLOT)}px`, "aria-hidden": "true" }, h("span", {}, "Average")) : null;
-    const bars = h("div", { class: "sp-bars", role: "img",
-      "aria-label": p.bars.map((b) => `${barLabel(b)}: ${minutes(b.seconds)} minutes`).join(", ") },
-      avgLine,
-      ...p.bars.map((b) => h("div", { class: "sp-col" },
-        b.seconds >= 30 ? h("span", { class: "sp-val" }, barValue(b.seconds)) : null,
-        h("div", { class: "sp-bar", style: `height:${b.seconds ? Math.max(4, Math.round((b.seconds / max) * PLOT)) : 0}px` }))));
-    const labels = h("div", { class: "sp-labels", "aria-hidden": "true" }, ...p.bars.map((b) => h("span", {}, barLabel(b))));
-    const row = (label, value) => h("div", { class: "row" }, h("div", { class: "r-main" }, h("div", { class: "r-title st-plain" }, label)), h("div", { class: "st-row-value" }, value));
+    // Up to four lines, at round quarters, halves, or hours, as in Terebi.
+    const PLOT = 200, top = Math.max(...p.bars.map((b) => b.seconds)) / 3600;
+    const step = (top <= 1 ? [.25, .5, 1] : [1, 2, 3, 5, 10, 20, 25, 50, 100, 200]).find((n) => Math.ceil(top / n) <= 4) || 200;
+    const axis = Math.max(step, Math.ceil(top / step) * step);
+    const lines = Array.from({ length: Math.round(axis / step) }, (_, k) => (k + 1) * step);
+    const at = (hours) => `${Math.round(hours / axis * PLOT)}px`;
+    const listened = past.filter((b) => b.seconds > 0), longest = listened.reduce((a, b) => (!a || b.seconds > a.seconds ? b : a), null);
+    const long = (b) => perMonth ? date(b.start, { month: "long" }) : b.start === b.end ? date(b.start, { weekday: "long", month: "short", day: "numeric" }) : `${date(b.start, { month: "short", day: "numeric" })}–${Number(b.end.slice(8))}`;
+    const unitOf = perMonth ? "month" : kind === "month" && p.bars.some((b) => b.start !== b.end) ? "week" : "day";
+    const summary = longest ? `${listened.length} of ${past.length} ${past.length === 1 ? unitOf : unitOf + "s"}, longest: ${fmtSpan(longest.seconds)}, ${long(longest)}` : "No listening";
+    const readout = h("p", { class: "sp-readout", "aria-live": "polite" }, summary);
+    const cols = h("div", { class: "sp-cols" }, ...p.bars.map((b) => h("button", { class: "sp-hit", "aria-label": `${long(b)}, ${fmtSpan(b.seconds)}`, onclick: (e) => {
+      const on = !e.currentTarget.classList.contains("on");
+      cols.querySelectorAll(".sp-hit").forEach((c) => c.classList.toggle("on", on && c === e.currentTarget));
+      cols.classList.toggle("picked", on);
+      readout.textContent = on ? `${long(b)}, ${b.seconds ? fmtSpan(b.seconds) : "no listening"}` : summary;
+    } }, h("span", { class: "sp-bar", style: `height:${b.seconds ? `max(3px, ${at(b.seconds / 3600)})` : 0}` }))));
+    const chart = h("div", { class: "sp-chart" },
+      h("div", { class: "sp-axis", "aria-hidden": "true" }, ...lines.map((v) => h("span", { style: `bottom:${at(v)}` }, v < 1 ? `${v * 60} min` : `${v} h`))),
+      h("div", { class: "sp-plot-col" },
+        h("div", { class: "sp-plot" }, ...lines.map((v) => h("span", { class: "sp-line", style: `bottom:${at(v)}`, "aria-hidden": "true" })), cols),
+        h("div", { class: "sp-xl", "aria-hidden": "true" }, ...p.bars.map((b) => h("span", {}, barLabel(b))))));
+    // Numbers large, their units small: "3 h 14 min".
+    const figure = (text) => text.split(" ").map((w) => (/\d/.test(w) ? w : h("span", { class: "sp-unit" }, w)));
+    const tile = (label, value, sub) => h("div", { class: "sp-tile" }, h("dt", {}, label), h("dd", { class: "sp-n" }, figure(value)), sub ? h("dd", { class: "sp-tsub" }, sub) : null);
     const nav = (dir, target, label) => {
       const btn = iconBtn(dir < 0 ? "back" : "back", label, () => show(target), dir > 0 ? "sp-next" : "");
       btn.disabled = !target;
       return btn;
     };
-    const unit = { week: "this week", month: "this month", year: "this year" }[kind];
     body.replaceChildren(
       h("div", { class: "sp-nav" }, nav(-1, p.previous, `Previous ${KINDS[kind]}`), h("div", { class: "sp-title" }, title(p)), nav(1, p.next, `Next ${KINDS[kind]}`)),
-      h("div", { class: "sp-label" }, perMonth ? "Monthly average" : "Daily average"),
-      h("div", { class: "sp-big" }, fmtSpan(average)),
-      h("div", { class: "sp-sub" }, `${fmtSpan(p.seconds)} ${p.current ? unit : "in total"}`),
-      bars, labels,
-      h("div", { class: "list sp-list" }, row("Lookups", String(p.lookups)), row("New words", String(p.words)), row("Anki cards", String(p.cards))),
-      p.top.length ? h("section", {}, h("h2", { class: "section-title" }, "Most played"),
+      h("dl", { class: "sp-tiles" },
+        tile("Time listened", fmtSpan(p.seconds), p.seconds ? `${fmtSpan(average)} per ${perMonth ? "month" : "day"}` : ""),
+        tile("Lookups", p.lookups.toLocaleString()), tile("New words", p.words.toLocaleString()), tile("Cards", p.cards.toLocaleString())),
+      h("section", {}, h("div", { class: "sp-head" }, h("h2", {}, perMonth ? "Time per Month" : unitOf === "week" ? "Time per Week" : "Time per Day"), readout), chart),
+      p.top.length ? h("section", {}, h("h2", { class: "section-title" }, "Most Played"),
         h("div", { class: "list" }, ...p.top.map((t) => h("button", { class: "row nav-row", onclick: () => (location.hash = `#/episode/${t.id}`) },
           h("div", { class: "r-main" }, h("div", { class: "r-title st-top-title", lang: "ja" }, t.title)),
           h("div", { class: "st-row-value" }, fmtSpan(t.s)))))) : null);

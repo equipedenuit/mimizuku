@@ -14,7 +14,7 @@ Mimizuku runs on your own computer, and your phone or any web browser becomes th
 
 <p align="center">
   <img src="docs/screenshots/library.jpg" alt="Library with podcasts and YouTube videos" width="300">
-  <img src="docs/screenshots/player.jpg" alt="Player with a transcript that follows the audio and its translations" width="300">
+  <img src="docs/screenshots/player.jpg" alt="Player with a transcript written vertically, as in a book, that follows the audio" width="300">
 </p>
 
 <p align="center"><img src="docs/screenshots/desktop.jpg" alt="The player on a computer, with the video next to the transcript" width="100%"></p>
@@ -22,12 +22,12 @@ Mimizuku runs on your own computer, and your phone or any web browser becomes th
 - **Podcasts and YouTube in one library.** Add a show with its Spotify, Apple Podcasts, or RSS link, or paste a YouTube video, playlist, or channel. New episodes appear on their own. Swipe an episode right to mark it as played, or left to delete it; episodes played to the end are marked automatically.
 - **Built-in search.** The **Search** tab finds podcasts in the Apple Podcasts directory, as well as YouTube videos, playlists, and channels.
 - **Transcripts in seconds.** One button transcribes an episode, with the engine of your choice in **Settings**.
-- **A player made for reading.** The transcript scrolls with the audio and lights up each word as it is spoken. Loop a line until it clicks, move from line to line, and slow the speed down when needed.
+- **A player made for reading.** The transcript scrolls with the audio and lights up each word as it is spoken. The lines are written vertically, as in a Japanese book, or horizontally. Loop a line until it clicks, move from line to line, and slow the speed down when needed.
 
 ### Understand
 
 <p align="center">
-  <img src="docs/screenshots/dict.jpg" alt="Dictionary with the Add to Anki button" width="300">
+  <img src="docs/screenshots/dict.jpg" alt="Dictionary with the definitions of a word" width="300">
   <img src="docs/screenshots/favorites.jpg" alt="Favorite line broken down into words and grammar" width="300">
 </p>
 
@@ -46,7 +46,7 @@ Mimizuku runs on your own computer, and your phone or any web browser becomes th
   <img src="docs/screenshots/stats.jpg" alt="Statistics for one week" width="300">
 </p>
 
-- **Statistics.** See your daily average for any week, month, or year, with one bar per day, week, or month, along with lookups, new words, and Anki cards. A streak counter shows your consistency. Time watched on YouTube in the browser is included when the [Mikan](https://addons.mozilla.org/firefox/addon/mikan-tracker/) extension is installed.
+- **Statistics.** See the time listened for any week, month, or year, with one bar per day, week, or month, along with lookups, new words, and Anki cards. A streak counter shows your consistency. Time watched on YouTube in the browser is included when the [Mikan](https://addons.mozilla.org/firefox/addon/mikan-tracker/) extension is installed.
 
 ## Choosing between local and online
 
@@ -227,4 +227,4 @@ To restart Mimizuku, run `systemctl --user restart mimizuku`. To read its logs, 
 
 ## Credits and license
 
-Mimizuku is licensed under **GPL-3.0**. The definition display reuses code from Hachidori, GameSentenceMiner, Hoshi Reader, and Yomitan (see `web/vendor/ATTRIBUTION.md`). The app icon is the [ミミズク illustration](https://www.irasutoya.com/2013/10/blog-post_6715.html) by いらすとや (Irasutoya), used under [its terms of use](https://www.irasutoya.com/p/terms.html); its copyright stays with the author. The interface font is [Instrument Sans](https://github.com/Instrument/instrument-sans) (SIL Open Font License 1.1, see `web/fonts/OFL.txt`).
+Mimizuku is licensed under **GPL-3.0**. The definition display reuses code from Hachidori, GameSentenceMiner, Hoshi Reader, and Yomitan (see `web/vendor/ATTRIBUTION.md`). The app icon is the [ミミズク illustration](https://www.irasutoya.com/2013/10/blog-post_6715.html) by いらすとや (Irasutoya), used under [its terms of use](https://www.irasutoya.com/p/terms.html); its copyright stays with the author. The design follows [Obi](https://github.com/equipedenuit/obi), shared with Terebi, Hitaru, and Fukidashi. The fonts are [Instrument Sans](https://github.com/Instrument/instrument-sans) and [Shippori Mincho](https://github.com/fontdasu/ShipporiMincho), both under the SIL Open Font License 1.1 (see `web/fonts`).
