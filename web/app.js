@@ -1886,9 +1886,8 @@ async function settingsPage() {
   };
   const render = () => {
     box.replaceChildren(...order.map((d, i) => {
-      let confirmDel = false;
       const del = iconBtn("trash", "Delete Dictionary", async () => {
-        if (!confirmDel) { confirmDel = true; del.classList.add("toggle-on"); toast("Select again to delete the dictionary permanently", 2500); return; }
+        if (!confirm(`Delete ${d.title}?\n\nIt can be imported again from its file.`)) return;
         order = (await api(`/api/dictionaries/${d.id}`, { method: "DELETE" })).map((x) => ({ ...x }));
         await loadDictionaries(); render();
       });
@@ -1929,10 +1928,7 @@ async function settingsPage() {
   };
 
   view.append(
-    h("header", { class: "topbar" },
-      iconBtn("back", "Back", () => (location.hash = "#/")),
-      h("div", { class: "title-sm" }, h("div", { class: "t1" }, "Settings")),
-      h("span", { style: "width:40px" })),
+    settingsHeader("Settings", "#/"),
     h("div", { class: "page" },
       h("div", { class: "section-title" }, "Dictionaries"),
       box,
