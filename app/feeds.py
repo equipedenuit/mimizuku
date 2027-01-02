@@ -244,7 +244,8 @@ def add_youtube_channel(ref):
 
 def refresh_all(log=print):
     with connect() as conn:
-        urls = [r["feed_url"] for r in conn.execute("SELECT feed_url FROM podcasts") if r["feed_url"] != YOUTUBE_FEED]
+        urls = [r["feed_url"] for r in conn.execute("SELECT feed_url FROM podcasts")
+                if r["feed_url"] != YOUTUBE_FEED and not r["feed_url"].startswith("audiobook:")]
     for url in urls:
         try:
             refresh(url)

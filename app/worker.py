@@ -16,7 +16,7 @@ import urllib.request
 
 from pathlib import Path
 
-from . import db
+from . import audiobooks, db
 from .db import AUDIO_DIR, DATA, TRANSCRIPT_DIR, connect
 
 MODEL = "large-v3"
@@ -36,7 +36,9 @@ def set_status(eid, status, progress=None, error=None):
 
 def next_job():
     with connect() as conn:
-        row = conn.execute("SELECT * FROM episodes WHERE status='queued' ORDER BY queued_at LIMIT 1").fetchone()
+        # A whole audiobook can take hours: an episode asked for meanwhile goes first.
+        row = conn.execute("SELECT e.* FROM episodes e JOIN podcasts p ON p.id = e.podcast_id WHERE e.status='queued' "
+                           "ORDER BY p.feed_url LIKE 'audiobook:%', e.queued_at, e.pub_date DESC LIMIT 1").fetchone()
         return dict(row) if row else None
 
 
@@ -68,6 +70,11 @@ def download_youtube(ep):
 
 def download(ep):
     url = ep["audio_url"]
+    if audiobooks.is_book(url):  # already here since it was imported
+        path = next(AUDIO_DIR.glob(f"{ep['id']}.*"), None)
+        if path is None:
+            raise FileNotFoundError("The audio of this chapter is no longer on the computer.")
+        return path
     if url.startswith("https://www.youtube.com/watch?v="):
         return download_youtube(ep)
     ext = os.path.splitext(urllib.parse.urlparse(url).path)[1].lower()

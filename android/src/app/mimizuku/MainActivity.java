@@ -133,7 +133,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         if (request != PICK_FILE || pickedFile == null) return;
-        pickedFile.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+        Uri[] files = WebChromeClient.FileChooserParams.parseResult(result, data);
+        if (result == RESULT_OK && data != null && data.getClipData() != null) { // several files
+            files = new Uri[data.getClipData().getItemCount()];
+            for (int i = 0; i < files.length; i++) files[i] = data.getClipData().getItemAt(i).getUri();
+        }
+        pickedFile.onReceiveValue(files);
         pickedFile = null;
     }
 
@@ -215,7 +220,12 @@ public class MainActivity extends Activity {
         public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
             if (pickedFile != null) pickedFile.onReceiveValue(null);
             pickedFile = callback;
-            Intent pick = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip");
+            Intent pick = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+            // Dictionaries are .zip files, audiobooks are audio. Android often knows an .m4b file as plain data.
+            String accept = String.join(",", params.getAcceptTypes());
+            pick.putExtra(Intent.EXTRA_MIME_TYPES, accept.contains("audio")
+                    ? new String[] {"audio/*", "video/mp4", "application/octet-stream"} : new String[] {"application/zip"});
             try {
                 startActivityForResult(pick, PICK_FILE);
             } catch (ActivityNotFoundException e) {

@@ -94,7 +94,7 @@
 
 /* ---------- library ---------- */
 /* The same header, band, tabs, and cards as in Terebi's library (src/routes/+page.svelte, src/app.css): change them together. */
-.topbar .icon-btn[aria-label="Add Podcast or Video"] { background: var(--surface); color: var(--fg); }
+.topbar .icon-btn[aria-label="Add to Library"] { background: var(--surface); color: var(--fg); }
 @media (max-width: 350px) { .topbar h1.brand { font-size: 22px; gap: 4px; } .topbar h1.brand img { height: 34px; } }
 .sort-btn { position: relative; }
 .sort-btn span { display: grid; }
@@ -228,7 +228,16 @@
 .btn { padding: 0 17px; font-size: 15px; font-weight: 600; }
 .field { padding: 0 13px; font-size: 15px; }
 .find .field { height: 100%; font-size: 16px; }
-.add-form { margin: 0 0 32px; }
+.add-form { margin: 0; }
+.add-box { margin: 0 0 32px; display: grid; gap: 12px; }
+.add-book { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; }
+.add-book .hint { margin: 0; }
+.add-box[hidden] { display: none; }
+.importing { margin: 0 0 24px; }
+.importing .hint { margin: 0; }
+.importing .part { height: 4px; color: var(--accent); background: var(--surface-2); }
+.import-error { color: var(--danger); }
+.all-box:not(:empty) { margin: 4px 0 12px; }
 .chip, .yt-add, .pill-btn { height: 36px; padding: 0 14px; font-size: 13px; font-weight: 600; }
 .field-pick { height: 36px; font-size: 16px; }
 .section-title { font-size: 17px; }

@@ -276,6 +276,78 @@ function resumeBand() {
   return box;
 }
 
+// ---------------------------------------------------------------- audiobooks
+// The files go to the computer in parts, whatever page is open. A part that fails (the phone slept or
+// changed networks) is sent again, for about ten minutes.
+const isBook = (p) => (p?.feed_url || "").startsWith("audiobook:");
+const AUDIO_TYPES = "audio/*,.m4b,.m4a,.mp3,.aac,.ogg,.opus,.flac,.wav";
+const importing = { now: null, error: "", box: h("div", { class: "importing", role: "status", hidden: true }) };
+function showImport() {
+  const n = importing.now;
+  importing.box.hidden = !n && !importing.error;
+  importing.box.replaceChildren(...(n
+    ? [h("p", { class: "hint" }, n.text), h("span", { class: "part", "aria-hidden": "true" }, h("i", { style: `width:${n.part * 100}%` }))]
+    : importing.error ? [h("p", { class: "hint import-error", role: "alert" }, importing.error)] : []));
+}
+async function keepTrying(run) {
+  for (let tries = 0; ; tries++) {
+    try {
+      const answer = await run();
+      if (!answer) throw new TypeError("No answer"); // Tailscale answers 502 while the server restarts
+      return answer;
+    }
+    catch (e) {
+      // A refusal from the server (a full disk, for example) is final. No answer is worth another try.
+      if (!(e instanceof TypeError) || tries >= 60) throw e instanceof TypeError ? new Error("The computer is not reachable. Import the files again.") : e;
+      await new Promise((r) => setTimeout(r, Math.min(10000, 1000 * (tries + 1))));
+    }
+  }
+}
+async function importAudiobook(files) {
+  if (importing.now) return toast("An audiobook is already being imported");
+  const PART = 4 * 1024 * 1024, total = files.reduce((n, f) => n + f.size, 0) || 1;
+  const say = (text, part) => { importing.now = { text, part }; showImport(); };
+  importing.error = "";
+  say("Sending to the computer", 0);
+  const stay = (e) => e.preventDefault(); // closing the page would stop the upload
+  addEventListener("beforeunload", stay);
+  let lock = null;
+  try { lock = await navigator.wakeLock?.request("screen"); } catch { /* not allowed: the upload waits while the phone sleeps */ }
+  try {
+    const { upload } = await keepTrying(() => api("/api/audiobooks", { method: "POST" }));
+    let sent = 0;
+    for (const [i, file] of files.entries()) {
+      for (let at = 0; at < file.size; at += PART) {
+        const data = await file.slice(at, at + PART).arrayBuffer().catch(() => { throw new Error(`${file.name} cannot be read.`); });
+        await keepTrying(() => api(`/api/audiobooks/${upload}/part?file=${i}&offset=${at}`, { method: "POST", body: data }));
+        sent += data.byteLength;
+        say(`Sending to the computer: ${Math.floor(sent / total * 100)}%`, sent / total);
+      }
+    }
+    say("Reading the files", 1);
+    let s = await keepTrying(() => api(`/api/audiobooks/${upload}/import`, { json: { names: files.map((f) => f.name) } }));
+    while (s.running) {
+      say(`${s.message}…`, 1);
+      await new Promise((r) => setTimeout(r, 1200));
+      s = await keepTrying(() => api(`/api/audiobooks/${upload}`));
+    }
+    if (s.error) throw new Error(s.error);
+    importing.now = null;
+    toast("Audiobook imported");
+    if (["", "#", "#/"].includes(location.hash)) location.hash = `#/podcast/${s.id}`;
+  } catch (e) {
+    importing.now = null;
+    importing.error = e.message;
+    if (!importing.box.isConnected) toast(e.message, 6000);
+  } finally {
+    removeEventListener("beforeunload", stay);
+    lock?.release().catch(() => {});
+    showImport();
+  }
+}
+// What the transcription of `seconds` of audio costs with the online engine ($0.10 per hour).
+const onlineCost = (seconds) => `$${Math.max(0.01, seconds / 3600 * 0.1).toFixed(2)}`;
+
 // ---------------------------------------------------------------- library
 async function libraryPage() {
   const run = routeRun;
@@ -293,7 +365,7 @@ async function libraryPage() {
   const input = h("input", { class: "field", type: "url", placeholder: "Paste a podcast, video, playlist, or channel link", autocomplete: "off" });
   const addBtn = h("button", { class: "btn", type: "submit" }, "Add");
   const form = h("form", {
-    class: "add-form", hidden: podcasts.length > 0,
+    class: "add-form",
     onsubmit: async (e) => {
       e.preventDefault();
       if (!input.value.trim()) return;
@@ -307,26 +379,35 @@ async function libraryPage() {
       }
     },
   }, input, addBtn);
+  const file = h("input", { type: "file", accept: AUDIO_TYPES, multiple: true, hidden: true });
+  file.onchange = () => { const files = [...file.files]; file.value = ""; if (files.length) importAudiobook(files); };
+  const addBox = h("div", { class: "add-box", hidden: podcasts.length > 0 }, form,
+    h("div", { class: "add-book" }, h("button", { class: "btn secondary", onclick: () => file.click() }, "Import Audiobook…"), file,
+      h("p", { class: "hint" }, "One audio file, or one per chapter.")));
+  showImport();
 
   // Podcasts and YouTube lists (single videos and playlists) are shown on two tabs, sorted as chosen.
   const isVideo = (p) => (p.feed_url || "").startsWith("youtube:");
   // A playlist shows its channel; a whole channel is its own title.
   const channel = (p) => ((p.feed_url || "").startsWith("youtube:channel:") ? p.title
-    : isVideo(p) && p.feed_url !== "youtube:videos" ? p.author : "") || "";
+    : isBook(p) || (isVideo(p) && p.feed_url !== "youtube:videos") ? p.author : "") || "";
   const SORTS = {
     added: ["Recent", (a, b) => b.id - a.id],
     name: ["Name", (a, b) => (a.title || "").localeCompare(b.title || "", "ja")],
     channel: ["Channel", (a, b) => channel(a).localeCompare(channel(b), "ja") || (a.title || "").localeCompare(b.title || "", "ja")],
     progress: ["Progress", (a, b) => (b.transcribed || 0) - (a.transcribed || 0) || b.id - a.id],
   };
-  const counts = { all: podcasts.length, podcasts: podcasts.filter((p) => !isVideo(p)).length, videos: podcasts.filter(isVideo).length };
+  const kind = (p) => (isVideo(p) ? "videos" : isBook(p) ? "books" : "podcasts");
+  const counts = { all: podcasts.length, podcasts: 0, videos: 0, books: 0 };
+  for (const p of podcasts) counts[kind(p)]++;
   let tab = store.get("libShow", "all");
+  if (tab === "books" && !counts.books) tab = "all"; // the filter goes away with the last audiobook
   let sort = store.get("libSort", "added");
   if (!SORTS[sort]) sort = "added";
 
   const grid = h("div", { class: "podcast-grid" });
   const renderGrid = () => {
-    const shown = podcasts.filter((p) => tab === "all" || (tab === "videos") === isVideo(p)).sort(SORTS[sort][1]);
+    const shown = podcasts.filter((p) => tab === "all" || tab === kind(p)).sort(SORTS[sort][1]);
     grid.replaceChildren(...shown.map((p) =>
       h("button", { class: p.transcribed ? "podcast-card ready" : "podcast-card", onclick: (e) => {
         grid.querySelectorAll("img").forEach((i) => (i.style.viewTransitionName = ""));
@@ -339,7 +420,7 @@ async function libraryPage() {
           onerror: (e) => e.target.replaceWith(h("div", { class: "cover-ph" })) }) : h("div", { class: "cover-ph" }),
         h("div", { class: "pc-band" }, h("div", { class: "pc-title", lang: "ja" }, p.title || "Untitled"),
         channel(p) && channel(p) !== p.title ? h("div", { class: "pc-channel" }, channel(p)) : null,
-        h("div", { class: "pc-meta" }, `${p.episodes} ${p.episodes === 1 ? (isVideo(p) ? "video" : "episode") : (isVideo(p) ? "videos" : "episodes")}, ${p.transcribed || 0} transcribed`)))));
+        h("div", { class: "pc-meta" }, `${p.episodes} ${{ videos: "video", books: "chapter", podcasts: "episode" }[kind(p)]}${p.episodes === 1 ? "" : "s"}, ${p.transcribed || 0} transcribed`)))));
     grid.classList.toggle("videos", tab === "videos");
     if (!shown.length) grid.append(h("p", { class: "empty grid-empty" }, tab === "videos" ? "No videos yet. To add a YouTube video, playlist, or channel, use the + button." : "No podcasts yet. To add one, use the + button."));
   };
@@ -351,7 +432,7 @@ async function libraryPage() {
   const sortSelect = h("select", { class: "field sort-select", "aria-label": "Sort By" },
     ...Object.entries(SORTS).map(([id, [label]]) => h("option", { value: id, selected: id === sort }, label)));
   sortSelect.addEventListener("change", () => { sort = sortSelect.value; store.set("libSort", sort); renderGrid(); });
-  const bar = h("div", { class: "lib-bar" }, h("div", { class: "lib-tabs" }, tabBtn("all", "All"), tabBtn("podcasts", "Podcasts"), tabBtn("videos", "Videos")));
+  const bar = h("div", { class: "lib-bar" }, h("div", { class: "lib-tabs" }, tabBtn("all", "All"), tabBtn("podcasts", "Podcasts"), tabBtn("videos", "Videos"), counts.books ? tabBtn("books", "Books") : null));
   renderGrid();
 
   view.append(
@@ -359,10 +440,10 @@ async function libraryPage() {
       h("h1", { class: "brand" }, h("img", { src: "/static/icons/owl.png", alt: "" }), "Mimizuku"),
       // The system's own list opens over the round button.
       podcasts.length ? h("span", { class: "icon-btn sort-btn", title: "Sort By" }, h("span", { html: ICON.filter }), sortSelect) : null,
-      iconBtn("plus", "Add Podcast or Video", () => { form.hidden = !form.hidden; if (!form.hidden) input.focus(); }),
+      iconBtn("plus", "Add to Library", () => { addBox.hidden = !addBox.hidden; if (!addBox.hidden) input.focus(); }),
       iconBtn("gear", "Open Settings", () => (location.hash = "#/settings"))),
-    h("div", { class: "page wide" }, form,
-      podcasts.length ? [resumeBand(), bar, grid] : h("p", { class: "empty" }, "Add a podcast with its Spotify, Apple Podcasts, or feed link, or add a YouTube video, a playlist, or a whole channel.")));
+    h("div", { class: "page wide" }, addBox, importing.box,
+      podcasts.length ? [resumeBand(), bar, grid] : h("p", { class: "empty" }, "Add a podcast with its Spotify, Apple Podcasts, or feed link, or add a YouTube video, a playlist, or a whole channel. Audiobooks are imported from their audio files.")));
   view.scrollTop = library.top; library.top = 0; // back where the library was left
 }
 
@@ -384,9 +465,9 @@ async function podcastPage(pid) {
   let offset = 0;
   const PAGE = 50;
   const list = h("div");
-  const more = h("button", { class: "btn secondary more", hidden: true }, "Show More Episodes");
+  const more = h("button", { class: "btn secondary more", hidden: true }, "Show More");
   const rows = new Map();
-  let isPlaylist = false; // YouTube playlists and channels have no dates: their videos are listed in order
+  let isPlaylist = false; // YouTube playlists, channels and audiobooks have no dates: they are listed in order
   let podcast = null;
   // The band: the unfinished episode listened to last, otherwise the next one that is ready.
   const bandBox = h("div", { class: "band-box" });
@@ -396,6 +477,7 @@ async function podcastPage(pid) {
     const eps = [...list.children].map((c) => c.ep);
     const ep = eps.find((e) => e.id === nowId && unfinished(e)) || eps.find((e) => e.status === "done" && !e.played);
     bandBox.replaceChildren(...(ep ? [band(ep)] : []));
+    updateAll();
   };
 
   const transcribe = async (ep, e) => {
@@ -415,6 +497,7 @@ async function podcastPage(pid) {
     } catch (e) { toast(e.message, 4000); }
   };
   const remove = async (ep) => {
+    if (isBook(podcast) && !confirm(`Delete ${ep.title}?\n\nIts audio and its transcript are deleted from the computer. To get them back, import the audiobook again.`)) return;
     if (!(await deleteEpisode(ep, isVideos()))) return;
     const item = rows.get(ep.id);
     rows.delete(ep.id);
@@ -423,7 +506,27 @@ async function podcastPage(pid) {
     setTimeout(() => { item.remove(); updateBand(); }, 260);
     offset--;
     // The YouTube list disappears with its last video: go back to the library then.
-    if (!rows.size && podcast.feed_url === "youtube:videos") location.hash = "#/";
+    if (!rows.size && (podcast.feed_url === "youtube:videos" || isBook(podcast))) location.hash = "#/";
+  };
+  // A whole audiobook is transcribed with one button. Its price is said first with the online engine.
+  const allBox = h("div", { class: "all-box" });
+  const updateAll = () => {
+    const left = isBook(podcast) ? [...list.children].map((c) => c.ep).filter((e) => e.status === "new" || e.status === "error") : [];
+    if (!left.length) return allBox.replaceChildren();
+    if (allBox.firstChild) return;
+    const btn = h("button", { class: "btn secondary", onclick: async () => {
+      btn.disabled = true;
+      try {
+        // The chapters not shown yet count too.
+        const todo = (await api(`/api/podcasts/${pid}/episodes?limit=5000`)).episodes.filter((e) => e.status === "new" || e.status === "error");
+        const seconds = todo.reduce((n, e) => n + (e.duration || 0), 0);
+        const online = (await api("/api/settings")).transcription_engine === "mai";
+        if (online && !confirm(`Transcribe ${todo.length} ${todo.length === 1 ? "chapter" : "chapters"}?\n\n${fmtSpan(seconds)} of audio cost about ${onlineCost(seconds)} with the online engine. The audio is sent to OpenRouter and Microsoft.`)) return;
+        await api(`/api/podcasts/${pid}/transcribe`, { method: "POST" });
+        poll();
+      } catch (e) { toast(e.message, 4000); } finally { btn.disabled = false; }
+    } }, "Transcribe All Chapters");
+    allBox.replaceChildren(btn);
   };
   const renderRow = (ep) => {
     const vid = isVideos();
@@ -452,7 +555,7 @@ async function podcastPage(pid) {
   const load = async () => {
     const data = await api(`/api/podcasts/${pid}/episodes?offset=${offset}&limit=${PAGE}`);
     podcast = data.podcast;
-    isPlaylist = /^youtube:(playlist|channel):/.test(podcast.feed_url || "");
+    isPlaylist = /^(youtube:(playlist|channel)|audiobook):/.test(podcast.feed_url || "");
     if (!offset) findNow(data.episodes);
     // Nothing changed since the last visit: the rows on screen are already right.
     if (JSON.stringify(data) !== shownData) data.episodes.forEach(renderRow);
@@ -481,7 +584,7 @@ async function podcastPage(pid) {
   });
   if (cached) {
     podcast = cached.podcast;
-    isPlaylist = /^youtube:(playlist|channel):/.test(podcast.feed_url || "");
+    isPlaylist = /^(youtube:(playlist|channel)|audiobook):/.test(podcast.feed_url || "");
     findNow(cached.episodes);
     cached.episodes.forEach(renderRow); updateBand();
     fresh.then((d) => { if (d.episodes.some((e) => ["queued", "downloading", "transcribing"].includes(e.status))) schedulePoll(); }).catch(() => {});
@@ -505,19 +608,19 @@ async function podcastPage(pid) {
       iconBtn("back", "Back", () => (location.hash = "#/")),
       barTitle,
       h("div", { class: "topbar-actions" },
-        p.feed_url === "youtube:videos" ? null : iconBtn("refresh", "Refresh Feed", async () => {
+        p.feed_url === "youtube:videos" || isBook(p) ? null : iconBtn("refresh", "Refresh Feed", async () => {
           await api(`/api/podcasts/${pid}/refresh`, { method: "POST" });
           toast("Feed refreshed");
           route();
         }),
         iconBtn("trash", "Remove from Library", async () => {
-          if (!confirm(`Remove “${p.title}” from the library? Its downloaded episodes and transcripts will be deleted from this computer.`)) return;
+          if (!confirm(`Remove “${p.title}” from the library? ${isBook(p) ? "Its audio and transcripts" : "Its downloaded episodes and transcripts"} will be deleted from this computer.`)) return;
           await api(`/api/podcasts/${pid}`, { method: "DELETE" });
           toast("Removed from library", 1600);
           location.hash = "#/";
         }))),
     h("div", { class: "page" },
-      head, bandBox, list, more));
+      head, bandBox, allBox, list, more));
 
   // Follow transcriptions in progress.
   let timer = null;
@@ -529,6 +632,7 @@ async function podcastPage(pid) {
       renderRow(ep);
       if (["queued", "downloading", "transcribing"].includes(ep.status)) active = true;
     }
+    updateBand();
     if (active) schedulePoll();
   };
   function schedulePoll() { if (!timer && run === routeRun) timer = setTimeout(poll, 2500); }
@@ -586,6 +690,7 @@ function segIndexAt(t) {
   return ans;
 }
 
+let playNext = null; // the chapter that starts by itself, after the one before it
 async function playerPage(eid) {
   const run = routeRun;
   const ep = await api(`/api/episodes/${eid}`);
@@ -606,7 +711,8 @@ async function playerPage(eid) {
   const media = isVideo ? videoEl : audioEl;
   if (isVideo) videoEl.poster = ep.image || ""; // the thumbnail until the video is downloaded
   if (media !== audio) { audio.pause(); audio = media; }
-  nowPlaying = { title: ep.title, artist: ep.podcast.title, artwork: ep.image || ep.podcast.image || "", lines: true };
+  const art = ep.image || ep.podcast.image, artwork = art ? new URL(art, location.href).href : "";
+  nowPlaying = { title: ep.title, artist: ep.podcast.title, artwork, lines: true };
 
   const transcript = h("div", { class: "transcript", lang: "ja" });
   const videoBox = isVideo ? h("div", { class: "video-box" }, videoEl) : null;
@@ -722,10 +828,12 @@ async function playerPage(eid) {
   };
   player.loadMedia(ep.local_audio);
   audio.playbackRate = speed;
+  if (playNext === eid) audio.play().catch(() => {});
+  playNext = null;
   if ("mediaSession" in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({
       title: ep.title, artist: ep.podcast.title,
-      artwork: (ep.image || ep.podcast.image) ? [{ src: ep.image || ep.podcast.image, sizes: "512x512" }] : [],
+      artwork: artwork ? [{ src: artwork, sizes: "512x512" }] : [],
     });
     navigator.mediaSession.setActionHandler("previoustrack", () => stepSentence(-1));
     navigator.mediaSession.setActionHandler("nexttrack", () => stepSentence(1));
@@ -794,6 +902,8 @@ async function playerPage(eid) {
   // Played to the end: marked as played (or watched) in the list.
   const onEnded = () => {
     if (!ep.played && audio.dataset.eid === eid) api(`/api/episodes/${ep.id}/played`, { json: { played: true } }).then(() => { ep.played = true; }, () => {});
+    // An audiobook goes on with its next chapter, even with the screen locked.
+    if (ep.next && audio.dataset.eid === eid) { playNext = ep.next; location.replace(`#/episode/${ep.next}`); }
   };
   audio.addEventListener("ended", onEnded);
   onPlayState(); if (audio.duration) onMeta();
@@ -1137,8 +1247,8 @@ async function showTranscribePrompt(ep, box, onDone) {
       body.replaceChildren(
         h("p", {}, e.status === "error" ? `Transcription failed: ${e.error || ""}`
           : ep.media === "video" ? "This video is not downloaded yet. Transcribe it to watch it here with its transcript."
-          : "This episode is not transcribed yet. It can already be played."),
-        h("button", { class: "btn", onclick: async () => { await api(`/api/episodes/${ep.id}/transcribe`, { method: "POST" }); poll(); } }, ep.media === "video" ? "Transcribe Video" : "Transcribe Episode"));
+          : `This ${isBook(ep.podcast) ? "chapter" : "episode"} is not transcribed yet. It can already be played.`),
+        h("button", { class: "btn", onclick: async () => { await api(`/api/episodes/${ep.id}/transcribe`, { method: "POST" }); poll(); } }, ep.media === "video" ? "Transcribe Video" : isBook(ep.podcast) ? "Transcribe Chapter" : "Transcribe Episode"));
     } else {
       const label = { queued: "Waiting for the graphics card…", downloading: "Downloading…", transcribing: "Transcribing…" }[e.status] || "";
       body.replaceChildren(h("div", { class: "progress-ring" }, `${pct}%`), h("p", {}, label));

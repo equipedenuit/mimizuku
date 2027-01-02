@@ -17,7 +17,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import anki, db, dictionary, favorites, feeds, stats
+from . import anki, audiobooks, db, dictionary, favorites, feeds, stats
 from .db import AUDIO_DIR, DATA, DICT_DB_PATH, DICT_ZIP_DIR, ROOT, TRANSCRIPT_DIR, connect
 
 log = logging.getLogger("server")
@@ -183,7 +183,7 @@ def refresh_podcast(pid: int):
         row = conn.execute("SELECT feed_url FROM podcasts WHERE id=?", (pid,)).fetchone()
     if not row:
         raise HTTPException(404)
-    if row["feed_url"] != feeds.YOUTUBE_FEED:
+    if row["feed_url"] != feeds.YOUTUBE_FEED and not audiobooks.is_book(row["feed_url"]):
         feeds.refresh(row["feed_url"])
     return {"ok": True}
 
@@ -192,9 +192,12 @@ def refresh_podcast(pid: int):
 def delete_podcast(pid: int):
     with connect() as conn:
         ids = [r["id"] for r in conn.execute("SELECT id FROM episodes WHERE podcast_id=?", (pid,))]
+        feed = conn.execute("SELECT feed_url FROM podcasts WHERE id=?", (pid,)).fetchone()
         conn.execute("DELETE FROM podcasts WHERE id=?", (pid,))
     for eid in ids:
         _delete_episode_files(eid)
+    if feed:
+        audiobooks.delete_cover(feed["feed_url"])
     return {"ok": True}
 
 
@@ -210,8 +213,8 @@ def _delete_episode_files(eid):
 
 @app.delete("/api/episodes/{eid}")
 def delete_episode(eid: str):
-    """Remove an episode and its audio/video and transcript. A video added by hand is removed for good
-    (it can be added again by its link); a podcast or playlist episode is hidden, so a refresh doesn't
+    """Remove an episode and its audio/video and transcript. A video or a chapter added by hand is removed for good
+    (it can be added again by its link or file); a podcast or playlist episode is hidden, so a refresh doesn't
     bring it back."""
     with connect() as conn:
         e = conn.execute("SELECT e.podcast_id, e.audio_url, e.status, p.feed_url FROM episodes e "
@@ -220,11 +223,12 @@ def delete_episode(eid: str):
             raise HTTPException(404)
         if e["status"] in ("downloading", "transcribing"):
             raise HTTPException(409, "This episode is being transcribed. Try again in a moment.")
-        if e["feed_url"] == feeds.YOUTUBE_FEED:  # a video added by hand: removed for good
+        if e["feed_url"] == feeds.YOUTUBE_FEED or audiobooks.is_book(e["feed_url"]):  # added by hand: removed for good
             conn.execute("DELETE FROM episodes WHERE id=?", (eid,))
-            # An empty YouTube list disappears from the library.
+            # An empty YouTube list or audiobook disappears from the library.
             if not conn.execute("SELECT 1 FROM episodes WHERE podcast_id=?", (e["podcast_id"],)).fetchone():
                 conn.execute("DELETE FROM podcasts WHERE id=?", (e["podcast_id"],))
+                audiobooks.delete_cover(e["feed_url"])
         else:
             conn.execute("UPDATE episodes SET deleted=1, status='new', progress=0, error=NULL WHERE id=?", (eid,))
     _delete_episode_files(eid)
@@ -258,10 +262,14 @@ def episode(eid: str):
         e = conn.execute(f"SELECT {EPISODE_COLS}, description, audio_url FROM episodes WHERE id=?", (eid,)).fetchone()
         if not e:
             raise HTTPException(404)
-        p = conn.execute("SELECT id, title, image FROM podcasts WHERE id=?", (e["podcast_id"],)).fetchone()
+        p = conn.execute("SELECT id, title, image, feed_url FROM podcasts WHERE id=?", (e["podcast_id"],)).fetchone()
+        # The chapter that follows in an audiobook: it plays next.
+        after = conn.execute("SELECT id FROM episodes WHERE podcast_id=? AND deleted=0 AND pub_date < ? ORDER BY pub_date DESC LIMIT 1",
+                             (e["podcast_id"], e["pub_date"])).fetchone() if audiobooks.is_book(p["feed_url"]) else None
         pos = conn.execute("SELECT seconds, updated_at FROM positions WHERE episode_id=?", (eid,)).fetchone()
     e = dict(e)
     e["podcast"] = dict(p)
+    e["next"] = after["id"] if after else None
     e["position"], e["position_at"] = (pos["seconds"], pos["updated_at"]) if pos else (0, 0)
     e["local_audio"] = any(not p.name.endswith(".part") for p in AUDIO_DIR.glob(f"{eid}.*"))
     e["media"] = "video" if feeds.is_youtube(e["audio_url"] or "") else "audio"
@@ -347,17 +355,100 @@ def transcribe(eid: str):
     return {"ok": True}
 
 
+@app.post("/api/podcasts/{pid}/transcribe")
+def transcribe_all(pid: int):
+    """Every chapter of an audiobook, in order. Podcasts and channels are left out: they can hold hundreds of hours."""
+    with connect() as conn:
+        p = conn.execute("SELECT feed_url FROM podcasts WHERE id=?", (pid,)).fetchone()
+        if not p or not audiobooks.is_book(p["feed_url"]):
+            raise HTTPException(404)
+        n = conn.execute("UPDATE episodes SET status='queued', progress=0, error=NULL, queued_at=strftime('%s','now') "
+                         "WHERE podcast_id=? AND deleted=0 AND status IN ('new','error')", (pid,)).rowcount
+    if n:
+        ensure_worker()
+    return {"queued": n}
+
+
 @app.get("/api/episodes/{eid}/audio")
 def audio(eid: str):
     path = next((p for p in AUDIO_DIR.glob(f"{eid}.*") if not p.name.endswith(".part")), None)
     if path is None:
         with connect() as conn:
             e = conn.execute("SELECT audio_url FROM episodes WHERE id=?", (eid,)).fetchone()
-        if not e or feeds.is_youtube(e["audio_url"] or ""):
+        if not e or audiobooks.is_book(e["audio_url"]):
+            raise HTTPException(404, "The audio is not on this computer.")
+        if feeds.is_youtube(e["audio_url"] or ""):
             raise HTTPException(404, "This video is not downloaded yet.")  # YouTube can't be streamed directly
         return RedirectResponse(e["audio_url"])  # not downloaded yet: stream from the podcast host
     # FileResponse answers Range requests, which iOS Safari needs to play and seek audio.
     return FileResponse(path, media_type=mimetypes.guess_type(path.name)[0] or "audio/mp4")
+
+
+# ---------- audiobooks ----------
+
+_books = {}  # imports of this session, by upload: {"running", "message", "id" or "error"}
+
+
+@app.post("/api/audiobooks")
+async def audiobook_start():
+    return {"upload": await run_in_threadpool(audiobooks.new_upload)}
+
+
+@app.post("/api/audiobooks/{uid}/part")
+async def audiobook_part(uid: str, request: Request, file: int, offset: int):
+    """A part of a file, as the raw body: large books never sit whole in memory, and a part that was lost is sent again."""
+    if int(request.headers.get("content-length") or 0) > 32 * 1024 * 1024 or file < 0 or offset < 0:
+        raise HTTPException(413, "This part is too large.")
+    data = await request.body()
+    try:
+        await run_in_threadpool(audiobooks.write_part, uid, file, offset, data)
+    except FileNotFoundError as e:
+        raise HTTPException(404, str(e))
+    except (OSError, ValueError) as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True}
+
+
+@app.post("/api/audiobooks/{uid}/import")
+async def audiobook_import(uid: str, request: Request):
+    """Body: {names: [file names], title}. Cutting a long book takes a while: follow it with the GET below."""
+    body = await request.json()
+    names = [Path(str(n)).name for n in body.get("names", [])]
+    if uid in _books:  # asked again after a lost answer
+        return _books[uid]
+    try:
+        folder = audiobooks.upload_dir(uid)
+    except FileNotFoundError as e:
+        raise HTTPException(404, str(e))
+    if not names or any(not (folder / str(i)).exists() for i in range(len(names))):
+        raise HTTPException(400, "The files did not arrive whole. Import them again.")
+    state = _books[uid] = {"running": True, "message": "Reading the files"}
+
+    def run():
+        try:
+            state["id"] = audiobooks.create(uid, names, str(body.get("title") or ""), lambda m: state.update(message=m))
+        except Exception as e:
+            log.exception("audiobook import failed")
+            state["error"] = str(e) or "The audiobook cannot be imported."
+        finally:
+            state["running"] = False
+    threading.Thread(target=run, daemon=True).start()
+    return state
+
+
+@app.get("/api/audiobooks/{uid}")
+def audiobook_state(uid: str):
+    if uid not in _books:
+        raise HTTPException(404, "The import stopped. Import the files again.")
+    return _books[uid]
+
+
+@app.get("/api/covers/{book}")
+def audiobook_cover(book: str):
+    path = audiobooks.cover_path(book)
+    if not path or not path.exists():
+        raise HTTPException(404)
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
 
 # ---------- favorite lines ----------

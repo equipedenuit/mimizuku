@@ -694,7 +694,7 @@ h2.section-title { margin: 28px 4px 8px; }
 .play-btn { background: var(--accent) !important; color: var(--on-accent) !important; }
 .play-btn:active { background: var(--accent) !important; }
 .scrubber { accent-color: var(--accent); }
-.topbar .icon-btn[aria-label="Add Podcast or Video"] { background: var(--accent); color: var(--on-accent); }
+.topbar .icon-btn[aria-label="Add to Library"] { background: var(--accent); color: var(--on-accent); }
 .follow-pill { background: var(--accent); color: var(--on-accent); }
 /* Chart bars are grey except the selected one,
    instead of washed-out orange. */
@@ -711,7 +711,7 @@ h2.section-title { margin: 28px 4px 8px; }
    what is selected or switched on (filters, loop, translations, the + button). */
 .lib-tabs button.on { background: var(--container); color: var(--on-container); }
 .lib-tabs button.on .seg-count { opacity: .7; }
-.topbar .icon-btn[aria-label="Add Podcast or Video"] { background: var(--container); color: var(--on-container); }
+.topbar .icon-btn[aria-label="Add to Library"] { background: var(--container); color: var(--on-container); }
 .toggle-on, .pill-btn.toggle-on, .seg-tr-btn.on { background: var(--container) !important; color: var(--on-container) !important; }
 .follow-pill { background: var(--container); color: var(--on-container); }
 .play-btn { background: var(--accent) !important; color: var(--on-accent) !important; }

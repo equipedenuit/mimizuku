@@ -39,6 +39,7 @@ Small things that are easy to get wrong when changing the app.
 | `app/worker.py` | Separate process: downloads queued episodes (YouTube as 1080p H.264 + AAC MP4) and transcribes them with Whisper large-v3 on the GPU, or with MAI-Transcribe-2 when the engine setting is `mai`. Exits after 3 idle minutes to free the GPU. |
 | `app/mai.py` | MAI-Transcribe-2 through OpenRouter: one request per file, lines rebuilt from per-character timestamps. |
 | `app/feeds.py` | RSS parsing, Spotify / Apple link resolution, single YouTube videos (`youtube:videos` list) and playlists (`youtube:playlist:<id>`). Nothing YouTube is transcribed until you press Transcribe. |
+| `app/audiobooks.py` | Audiobook import: resumable upload in parts (`data/uploads/`), chapters from the file's own marks or from one file each, files without chapters cut at silences about every 30 minutes. A book is a podcast row with the feed `audiobook:<id>`. |
 | `app/ytbrowse.py` | In-app YouTube search and channel pages (yt-dlp flat extraction, 10-minute cache). |
 | `app/dictionary.py` | Yomitan dictionary import and lookup, with Sudachi for dictionary forms. |
 | `app/anki.py` | Notes through AnkiConnect, per-source deck / note type / field markers (`{expression}`, `{sentence-audio}`, `{picture}`…), "already in Anki" check, sentence clips and video frames cut with ffmpeg, queue while Anki is closed. |
